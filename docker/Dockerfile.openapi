@@ -17,7 +17,7 @@
 
 # ---- Stage 1: Go 编译 ----
 ARG ALPINE_VERSION=3.23
-FROM golang:1.25-alpine AS builder
+FROM golang:1.27-alpine AS builder
 
 ARG TARGETOS=linux
 ARG TARGETARCH=amd64
