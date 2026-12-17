@@ -15,7 +15,7 @@
 
 | 层级 | 技术 |
 |------|------|
-| 后端 | Go 1.25 / Gin / GORM |
+| 后端 | Go 1.27 / Gin / GORM |
 | 前端 | Vue 3.5 / TDesign / Vite 8 |
 | 数据库 | PostgreSQL 18 |
 | 缓存 | Valkey 9 |
@@ -52,7 +52,7 @@ contful/
 
 - PostgreSQL 18
 - Valkey 9+
-- Go 1.25+
+- Go 1.27+
 - Node.js 24+
 
 ## 🐳 Docker 部署
@@ -87,8 +87,8 @@ cp .env.example .env
 **4. 拉取镜像并启动**
 
 ```bash
-docker pull contful/console:postgresql-latest
-docker pull contful/openapi:postgresql-latest
+docker pull ghcr.io/contful/console:postgresql-latest
+docker pull ghcr.io/contful/openapi:postgresql-latest
 docker compose -f docker/docker-compose.yaml --env-file .env up -d
 ```
 
@@ -109,8 +109,8 @@ docker compose -f docker/docker-compose.yaml --env-file .env up -d
 
 ```bash
 # 构建镜像（在 contful/ 目录执行）
-docker build -f docker/Dockerfile.console -t contful/console:pg-amd64-latest .
-docker build -f docker/Dockerfile.openapi -t contful/openapi:pg-amd64-latest .
+docker build -f docker/Dockerfile.console -t ghcr.io/contful/console:postgresql-latest .
+docker build -f docker/Dockerfile.openapi -t ghcr.io/contful/openapi:postgresql-latest .
 
 # 启动
 docker compose -f docker/docker-compose.yaml --env-file .env up -d
@@ -164,7 +164,7 @@ docker compose -f docker/docker-compose.yaml --env-file .env up -d
 
 | 组件 | 版本要求 |
 |------|----------|
-| Go | 1.25+ |
+| Go | 1.27+ |
 | Node.js | 24+ |
 | PostgreSQL | 14+ |
 | Valkey / Redis | 7+ |

@@ -5,6 +5,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -18,13 +19,49 @@ import (
 
 // EntryHandler 条目处理器
 type EntryHandler struct {
-	entryService   *service.EntryService
+	entryService  *service.EntryService
 	configService *service.ConfigService
+	rbacService   *service.RBACService  // R4：PUT 时的 entry:publish 判定
+	auditService  *service.AuditService // R3：内容域审计
 }
 
 // NewEntryHandler 新建处理器
-func NewEntryHandler(entryService *service.EntryService, configService *service.ConfigService) *EntryHandler {
-	return &EntryHandler{entryService: entryService, configService: configService}
+//
+// rbacService 用于判断调用方是否具备 entry:publish（决定 PUT 能否跨越 published 边界）；
+// auditService 用于写内容域审计日志。两者都允许为 nil（未注入时 rbac 走 fail-closed，
+// audit 跳过写入），见 canPublish 与各审计调用点的 nil 判断。
+func NewEntryHandler(
+	entryService *service.EntryService,
+	configService *service.ConfigService,
+	rbacService *service.RBACService,
+	auditService *service.AuditService,
+) *EntryHandler {
+	return &EntryHandler{
+		entryService:  entryService,
+		configService: configService,
+		rbacService:   rbacService,
+		auditService:  auditService,
+	}
+}
+
+// canPublish 调用方是否具备 entry:publish 权限。
+//
+// 语义与 middleware.RequirePermission 完全一致（超管直接放行 +
+// HasPermission(ctx, userID, isSuperAdmin, perm)），否则超管会被自己的 403 挡住。
+// fail-closed：未注入 rbacService、或拿不到 claims 时一律返回 false。
+func (h *EntryHandler) canPublish(c *gin.Context) bool {
+	if h.rbacService == nil {
+		return false
+	}
+	claims, ok := middleware.GetClaims(c)
+	if !ok || claims == nil {
+		return false
+	}
+	if claims.IsSuperAdmin {
+		return true
+	}
+	allowed, err := h.rbacService.HasPermission(c.Request.Context(), claims.UserID, claims.IsSuperAdmin, "entry:publish")
+	return err == nil && allowed
 }
 
 // getIntegrityService 获取站点的签名服务
@@ -80,6 +117,13 @@ func (h *EntryHandler) Create(c *gin.Context) {
 	}
 
 	middleware.Created(c, entry.ToResponse())
+
+	if h.auditService != nil {
+		_ = h.auditService.LogContentFromGin(c, "entry:create", siteID, entry.ContentSchemaID, entry.ID,
+			service.WithDetails(fmt.Sprintf("schema_id=%s;status=%s;version=%d;values=%d",
+				entry.ContentSchemaID, entry.Status, entry.Version, len(entry.Values))))
+	}
+
 	EmitWebhookEvent(siteID, "content.created", entry.ToResponse(), nil)
 }
 
@@ -185,9 +229,64 @@ func (h *EntryHandler) List(c *gin.Context) {
 	})
 }
 
+// maxOptionIDs ids 模式单次回查上限（与前端 MAX_IDS_PER_REQUEST 对齐）
+const maxOptionIDs = 100
+
+// parseOptionIDs 解析 ids= 参数（逗号分隔的 entry UUID）
+// 规则：空段忽略、重复去重、非法 UUID 报错、解析后为空报错、超过 maxOptionIDs 报错（不静默截断）。
+// 纯函数，不依赖 DB / gin.Context，便于单测。
+func parseOptionIDs(raw string) ([]uid.UID, error) {
+	parts := strings.Split(raw, ",")
+	ids := make([]uid.UID, 0, len(parts))
+	seen := make(map[uid.UID]struct{}, len(parts))
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		id, err := uid.Parse(p)
+		if err != nil {
+			return nil, fmt.Errorf("invalid ids: %s", p)
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	if len(ids) == 0 {
+		return nil, fmt.Errorf("ids is empty")
+	}
+	if len(ids) > maxOptionIDs {
+		return nil, fmt.Errorf("too many ids (max %d)", maxOptionIDs)
+	}
+	return ids, nil
+}
+
 // GetOptions 获取关联字段可选条目列表
+// 两种模式：
+//   - ids 模式：ids=<uuid[,uuid]>，按条目 ID 批量回查（relation 标签回填），忽略 search 与分页，schema_id 可省略
+//   - 搜索模式：schema_id=<id[,id]>&search=&page=&page_size=（v1.6.9 行为，未改动）
 func (h *EntryHandler) GetOptions(c *gin.Context) {
 	siteID := middleware.GetSiteID(c)
+
+	// ids 模式：出现 ids 参数即进入回查模式（空串同样进入，由 parseOptionIDs 报 "ids is empty"）
+	if raw, hasIDs := c.GetQuery("ids"); hasIDs {
+		ids, err := parseOptionIDs(raw)
+		if err != nil {
+			middleware.BadRequest(c, err.Error())
+			return
+		}
+		resp, err := h.entryService.GetOptionsByIDs(c.Request.Context(), siteID, ids)
+		if err != nil {
+			h.handleError(c, err)
+			return
+		}
+		middleware.OK(c, resp)
+		return
+	}
+
+	// ---- 以下为搜索模式（v1.6.9 逻辑，保持不变） ----
 
 	// 解析 schema_id（逗号分隔，可多值）
 	schemaIDStr := c.Query("schema_id")
@@ -246,13 +345,26 @@ func (h *EntryHandler) Update(c *gin.Context) {
 		return
 	}
 
-	entry, err := h.entryService.Update(c.Request.Context(), siteID, userID, id, &req, h.getIntegrityService(c.Request.Context(), siteID))
+	// 权限判定在 handler 层完成，service 只接受一个 bool 开关（见 service.UpdateOptions）
+	entry, transition, err := h.entryService.Update(c.Request.Context(), siteID, userID, id, &req,
+		h.getIntegrityService(c.Request.Context(), siteID),
+		service.UpdateOptions{AllowPublish: h.canPublish(c)})
 	if err != nil {
 		h.handleError(c, err)
 		return
 	}
 
 	middleware.OK(c, entry.ToResponse())
+
+	if h.auditService != nil {
+		// action 由状态流转决定：跨 published 边界时记 entry:publish / entry:unpublish，
+		// 与专用端点同名（便于按 action 一次性审计出所有发布行为）；一次变更只记 1 条。
+		_ = h.auditService.LogContentFromGin(c, entryAuditActionForUpdate(transition), siteID,
+			entry.ContentSchemaID, entry.ID,
+			service.WithDetails(fmt.Sprintf("schema_id=%s;status=%s->%s;version=%d",
+				entry.ContentSchemaID, transition.From, transition.To, entry.Version)))
+	}
+
 	EmitWebhookEvent(siteID, "content.updated", entry.ToResponse(), nil)
 }
 
@@ -272,6 +384,14 @@ func (h *EntryHandler) Delete(c *gin.Context) {
 	}
 
 	c.Status(http.StatusNoContent)
+
+	if h.auditService != nil {
+		// EntryService.Delete 只返回 error，拿不到 schema_id：不伪造，也不为此多查一次库。
+		// 删除属破坏性操作 → warn 级别。
+		_ = h.auditService.LogFromGin(c, model.AuditLevelWarn, model.AuditTypeContent, "entry:delete",
+			service.WithAuditSiteID(siteID), service.WithResource("entry", id))
+	}
+
 	EmitWebhookEvent(siteID, "content.deleted", gin.H{"id": id.String()}, nil)
 }
 
@@ -299,6 +419,14 @@ func (h *EntryHandler) Publish(c *gin.Context) {
 	}
 
 	middleware.OK(c, entry.ToResponse())
+
+	if h.auditService != nil {
+		_ = h.auditService.LogContentFromGin(c, "entry:publish", siteID, entry.ContentSchemaID, entry.ID,
+			service.WithDetails(fmt.Sprintf("schema_id=%s;version=%d;change_summary=%s",
+				entry.ContentSchemaID, entry.Version,
+				truncateForAudit(req.ChangeSummary, auditChangeSummaryMaxLen))))
+	}
+
 	EmitWebhookEvent(siteID, "content.published", entry.ToResponse(), nil)
 }
 
@@ -319,6 +447,13 @@ func (h *EntryHandler) Unpublish(c *gin.Context) {
 	}
 
 	middleware.OK(c, entry.ToResponse())
+
+	if h.auditService != nil {
+		_ = h.auditService.LogContentFromGin(c, "entry:unpublish", siteID, entry.ContentSchemaID, entry.ID,
+			service.WithDetails(fmt.Sprintf("schema_id=%s;status=published->draft;version=%d",
+				entry.ContentSchemaID, entry.Version)))
+	}
+
 	EmitWebhookEvent(siteID, "content.unpublished", entry.ToResponse(), nil)
 }
 
@@ -360,6 +495,14 @@ func (h *EntryHandler) BatchDelete(c *gin.Context) {
 	}
 
 	middleware.OK(c, result)
+
+	if h.auditService != nil {
+		// 批量操作：一次请求只记 1 条汇总日志（不记每一条，避免 N 条噪声），
+		// 且没有单一 resource_id，因此只设 resource_type。
+		_ = h.auditService.LogFromGin(c, model.AuditLevelWarn, model.AuditTypeContent, "entry:batch_delete",
+			service.WithAuditSiteID(siteID), service.WithResourceType("entry"),
+			service.WithDetails(batchAuditDetails(len(req.IDs), result)))
+	}
 }
 
 // BatchPublish 批量发布
@@ -379,6 +522,13 @@ func (h *EntryHandler) BatchPublish(c *gin.Context) {
 	}
 
 	middleware.OK(c, result)
+
+	if h.auditService != nil {
+		// 批量操作：一次请求只记 1 条汇总日志，只设 resource_type（无单一 resource_id）
+		_ = h.auditService.LogFromGin(c, model.AuditLevelInfo, model.AuditTypeContent, "entry:batch_publish",
+			service.WithAuditSiteID(siteID), service.WithResourceType("entry"),
+			service.WithDetails(batchAuditDetails(len(req.IDs), result)))
+	}
 }
 
 // BatchUnpublish 批量取消发布
@@ -398,6 +548,59 @@ func (h *EntryHandler) BatchUnpublish(c *gin.Context) {
 	}
 
 	middleware.OK(c, result)
+
+	if h.auditService != nil {
+		// 批量操作：一次请求只记 1 条汇总日志，只设 resource_type（无单一 resource_id）
+		_ = h.auditService.LogFromGin(c, model.AuditLevelInfo, model.AuditTypeContent, "entry:batch_unpublish",
+			service.WithAuditSiteID(siteID), service.WithResourceType("entry"),
+			service.WithDetails(batchAuditDetails(len(req.IDs), result)))
+	}
+}
+
+// ============ 审计辅助（R3） ============
+
+// auditChangeSummaryMaxLen 审计 details 中 change_summary 的最大长度（rune 数）。
+// 约定：details 控制在 ~200 字符内，避免审计表膨胀。
+const auditChangeSummaryMaxLen = 200
+
+// entryAuditActionForUpdate 由更新操作的状态流转结果决定审计 action。
+//
+// 跨 published 边界时沿用 entry:publish / entry:unpublish（与专用端点同名），
+// 否则为 entry:update。这样「通过 PUT 发布」与「通过 POST /publish 发布」在审计
+// 日志里是同一个 action，可按 action 一次性审计出所有发布行为。
+func entryAuditActionForUpdate(transition service.EntryStatusTransition) string {
+	if !transition.RequiresPublishPerm {
+		return "entry:update"
+	}
+	if transition.To == model.EntryStatusPublished {
+		return "entry:publish"
+	}
+	return "entry:unpublish"
+}
+
+// batchAuditDetails 组装批量操作的审计 details：只记数量，不记具体 id。
+func batchAuditDetails(requested int, result *model.BatchResponse) string {
+	success, failed := 0, 0
+	if result != nil {
+		success = result.SuccessCount
+		failed = result.FailedCount
+	}
+	return fmt.Sprintf("ids=%d;success=%d;failed=%d", requested, success, failed)
+}
+
+// truncateForAudit 按 rune 截断字符串，超长时以 "..." 结尾（结果不超过 max 个 rune）。
+func truncateForAudit(s string, max int) string {
+	if max <= 0 {
+		return ""
+	}
+	runes := []rune(s)
+	if len(runes) <= max {
+		return s
+	}
+	if max <= 3 {
+		return string(runes[:max])
+	}
+	return string(runes[:max-3]) + "..."
 }
 
 // handleError 处理错误
@@ -407,6 +610,10 @@ func (h *EntryHandler) handleError(c *gin.Context, err error) {
 		middleware.NotFound(c, "entry not found")
 	case errors.Is(err, service.ErrContentSchemaNotFound):
 		middleware.BadRequest(c, "content type not found")
+	case errors.Is(err, service.ErrInvalidEntryStatus):
+		middleware.BadRequest(c, "invalid status: must be one of draft|published|archived")
+	case errors.Is(err, service.ErrEntryStatusForbidden):
+		middleware.Forbidden(c, "permission denied: entry:publish")
 	case errors.Is(err, service.ErrEntryReferenced):
 		var refErr *service.ReferencedError
 		if errors.As(err, &refErr) {

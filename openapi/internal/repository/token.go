@@ -42,7 +42,7 @@ func (r *APITokenRepository) UpdateLastUsedTime(ctx context.Context, tokenID uid
 
 const TokenStatusActive = "active"
 
-// APIToken 对应 DB tokens 表
+// APIToken 对应 DB contful_tokens 表
 type APIToken struct {
 	ID           uid.UID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
 	SiteID       uid.UID  `gorm:"type:uuid;not null;index"`
@@ -59,5 +59,5 @@ type APIToken struct {
 }
 
 func (APIToken) TableName() string {
-	return "tokens"
+	return "contful_tokens"
 }

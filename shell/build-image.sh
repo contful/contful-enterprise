@@ -17,10 +17,13 @@
 #
 # 环境变量:
 #   PROXY           设为 true 使用阿里云镜像加速（国内网络），默认: false
+#   REGISTRY        镜像仓库地址，默认: ghcr.io
+#   IMAGE_NS        镜像命名空间，默认: contful
+#   VERSION         版本号（用于打 vX.Y.Z tag），默认: 读取 console/package.json
 #
-# 镜像标签规则:
-#   单架构构建: latest + ${arch}-latest（本地）
-#   多架构构建: latest（推送到 registry，含 amd64 + arm64 清单）
+# 镜像标签规则（与 .github/workflows/docker.yml 对齐）:
+#   单架构构建: enterprise-${db_type}-latest + enterprise-${db_type}-${arch}-latest + enterprise-v${VERSION}（本地）
+#   多架构构建: enterprise-${db_type}-latest + enterprise-v${VERSION}（推送到 registry，含 amd64 + arm64 清单）
 #
 # 示例:
 #   PROXY=true ./shell/build-image.sh                   # 单架构构建（当前机器）
@@ -43,9 +46,21 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
 # 默认配置
+DB_TYPES="${DB_TYPE:-enterprise-postgresql}"
 MULTI_ARCH=false
 PROXY="${PROXY:-false}"
 COMMAND="all"
+
+# 镜像前缀与版本（与 CI 产物 ghcr.io/contful/<svc> 对齐）
+REGISTRY="${REGISTRY:-ghcr.io}"
+IMAGE_NS="${IMAGE_NS:-contful}"
+IMAGE_PREFIX="${REGISTRY}/${IMAGE_NS}"
+# 版本号默认取 console/package.json 的 version 字段，读不到时留空（则不打 vX.Y.Z tag）
+if [ -z "${VERSION:-}" ] && [ -f "$PROJECT_DIR/console/package.json" ]; then
+    VERSION="$(grep -m1 '"version"' "$PROJECT_DIR/console/package.json" \
+        | sed -E 's/.*"version": *"([^"]+)".*/\1/')"
+fi
+VERSION="${VERSION:-}"
 
 # 解析参数
 for arg in "$@"; do
@@ -110,52 +125,87 @@ build_single_arch() {
     local arch="$2"
     local platform=$(get_platform "$arch")
     local dockerfile="$3"
+    local db_type="${DB_TYPES%%,*}"
 
-    local tag_arch="${arch}-latest"
-    local tag_latest="latest"
+    local tag_arch="enterprise-${db_type}-${arch}-latest"
+    local tag_latest="enterprise-${db_type}-latest"
+    local tag_version=""
+    [ -n "$VERSION" ] && tag_version="enterprise-v${VERSION}"
 
     log_info "构建 ${image_name} 镜像 (${arch})..."
-    log_info "  标签: ${tag_arch} + ${tag_latest}"
+    if [ -n "$tag_version" ]; then
+        log_info "  标签: ${tag_arch} + ${tag_latest} + ${tag_version}"
+    else
+        log_info "  标签: ${tag_arch} + ${tag_latest}"
+    fi
 
     [ ! -f "$dockerfile" ] && { log_error "Dockerfile 不存在: $dockerfile"; exit 1; }
+
+    local tag_args=(
+        -t "${IMAGE_PREFIX}/${image_name}:${tag_arch}"
+        -t "${IMAGE_PREFIX}/${image_name}:${tag_latest}"
+    )
+    [ -n "$tag_version" ] && tag_args+=( -t "${IMAGE_PREFIX}/${image_name}:${tag_version}" )
 
     docker build \
         --no-cache \
         --platform "$platform" \
+        --build-arg DB_TYPE="$db_type" \
         --build-arg PROXY="$PROXY" \
-        -t "contful/enterprise-${image_name}:${tag_arch}" \
-        -t "contful/enterprise-${image_name}:${tag_latest}" \
+        "${tag_args[@]}" \
         -f "$dockerfile" \
         "$PROJECT_DIR"
 
-    log_success "${image_name}:${tag_arch} + :${tag_latest} 构建完成"
+    if [ -n "$tag_version" ]; then
+        log_success "${image_name}:${tag_arch} + :${tag_latest} + :${tag_version} 构建完成"
+    else
+        log_success "${image_name}:${tag_arch} + :${tag_latest} 构建完成"
+    fi
 }
 
 # 构建多架构镜像（推送到 registry）
 build_multi_arch() {
     local image_name="$1"
     local dockerfile="$2"
+    local db_type="${DB_TYPES%%,*}"
 
-    local tag_latest="latest"
+    local tag_latest="enterprise-${db_type}-latest"
+    local tag_version=""
+    [ -n "$VERSION" ] && tag_version="enterprise-v${VERSION}"
 
     log_info "构建 ${image_name} 多架构镜像 → registry"
     log_info "  架构: amd64 + arm64"
-    log_info "  标签: contful/enterprise-${image_name}:${tag_latest}"
+    if [ -n "$tag_version" ]; then
+        log_info "  标签: ${IMAGE_PREFIX}/${image_name}:${tag_latest} + :${tag_version}"
+    else
+        log_info "  标签: ${IMAGE_PREFIX}/${image_name}:${tag_latest}"
+    fi
 
     [ ! -f "$dockerfile" ] && { log_error "Dockerfile 不存在: $dockerfile"; exit 1; }
 
     ensure_buildx_builder
 
+    # 推送前需要先登录 registry（CI 由 docker/login-action 完成）
+    log_warn "推送到 ${REGISTRY} 前请确认已登录: docker login ${REGISTRY}"
+
+    local tag_args=( -t "${IMAGE_PREFIX}/${image_name}:${tag_latest}" )
+    [ -n "$tag_version" ] && tag_args+=( -t "${IMAGE_PREFIX}/${image_name}:${tag_version}" )
+
     docker buildx build \
         --no-cache \
         --platform "linux/amd64,linux/arm64" \
+        --build-arg DB_TYPE="$db_type" \
         --build-arg PROXY="$PROXY" \
-        -t "contful/enterprise-${image_name}:${tag_latest}" \
+        "${tag_args[@]}" \
         -f "$dockerfile" \
         --push \
         "$PROJECT_DIR"
 
-    log_success "${image_name}:${tag_latest} (amd64 + arm64) 已推送"
+    if [ -n "$tag_version" ]; then
+        log_success "${image_name}:${tag_latest} + :${tag_version} (amd64 + arm64) 已推送"
+    else
+        log_success "${image_name}:${tag_latest} (amd64 + arm64) 已推送"
+    fi
 }
 
 # 构建 Console 镜像
@@ -216,10 +266,10 @@ show_images() {
     log_info "本地 Contful 镜像:"
     echo ""
     echo "  Console:"
-    docker images contful/enterprise-console --format "    {{.Repository}}:{{.Tag}} ({{.Size}}) - {{.CreatedSince}}" 2>/dev/null | grep -E "${DB_TYPES}" | head -10 || echo "    (无)"
+    docker images "${IMAGE_PREFIX}/enterprise-console" --format "    {{.Repository}}:{{.Tag}} ({{.Size}}) - {{.CreatedSince}}" 2>/dev/null | grep -E "${DB_TYPES}" | head -10 || echo "    (无)"
     echo ""
     echo "  Open API:"
-    docker images contful/enterprise-openapi --format "    {{.Repository}}:{{.Tag}} ({{.Size}}) - {{.CreatedSince}}" 2>/dev/null | grep -E "${DB_TYPES}" | head -10 || echo "    (无)"
+    docker images "${IMAGE_PREFIX}/enterprise-openapi" --format "    {{.Repository}}:{{.Tag}} ({{.Size}}) - {{.CreatedSince}}" 2>/dev/null | grep -E "${DB_TYPES}" | head -10 || echo "    (无)"
     echo ""
 }
 
@@ -241,6 +291,9 @@ Contful Docker 镜像构建脚本
 环境变量:
   DB_TYPE        数据库类型，默认: postgresql
   PROXY          设为 true 使用阿里云镜像加速（国内网络），默认: false
+  REGISTRY       镜像仓库地址，默认: ghcr.io
+  IMAGE_NS       镜像命名空间，默认: contful
+  VERSION        版本号（打 vX.Y.Z tag），默认: 读 console/package.json
 
 示例:
   # 单架构构建（自动检测当前架构，本地 daemon）——最快
@@ -255,9 +308,9 @@ Contful Docker 镜像构建脚本
   PROXY=true \$ $0 --multi-arch  # 多架构 + 阿里云源
   \$ $0 --multi-arch console   # 仅构建 Console 多架构并推送
 
-镜像标签:
-  单架构: contful/enterprise-console:postgresql-latest + :postgresql-amd64-latest
-  多架构: contful/enterprise-console:postgresql-latest（registry 上的 multi-arch 清单）
+镜像标签（与 CI 产物 ${IMAGE_PREFIX}/<svc> 对齐，当前: ${IMAGE_PREFIX}）:
+  单架构: ${IMAGE_PREFIX}/enterprise-console:enterprise-postgresql-latest + :enterprise-postgresql-amd64-latest + :enterprise-vX.Y.Z
+  多架构: ${IMAGE_PREFIX}/enterprise-console:enterprise-postgresql-latest + :enterprise-vX.Y.Z（registry 上的 multi-arch 清单）
 EOF
 }
 
