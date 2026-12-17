@@ -6,8 +6,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/contful/contful/admin/internal/model"
 	"github.com/contful/contful-enterprise/shared/uid"
+	"github.com/contful/contful/admin/internal/model"
 	"gorm.io/gorm"
 )
 

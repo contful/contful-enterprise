@@ -16,7 +16,7 @@ import (
 
 const (
 	tokenPrefix = "ctf_"
-	minLen     = 20 // Token 最小长度（不含前缀）
+	minLen      = 20 // Token 最小长度（不含前缀）
 )
 
 // ErrTokenNotFound Token 不存在

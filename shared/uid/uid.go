@@ -22,19 +22,25 @@ var curDBType atomic.Value
 func SetDBType(t string) { curDBType.Store(t) }
 
 func dbType() string {
-	if v := curDBType.Load(); v != nil { return v.(string) }
+	if v := curDBType.Load(); v != nil {
+		return v.(string)
+	}
 	return "postgres"
 }
 
 // GormDataType 返回 GORM 列类型
 func (UID) GormDataType() string {
-	if dbType() == "dm" { return "char(36)" }
+	if dbType() == "dm" {
+		return "char(36)"
+	}
 	return "uuid"
 }
 
 // GenUUID GORM default 值
 func GenUUID() string {
-	if dbType() == "dm" { return "CONTFUL_ENT.GEN_UUID()" }
+	if dbType() == "dm" {
+		return "CONTFUL_ENT.GEN_UUID()"
+	}
 	return "gen_random_uuid()"
 }
 
@@ -61,16 +67,20 @@ func MustParse(s string) UID {
 
 var Nil = UID(uuid.Nil)
 
-func (u UID) String() string   { return uuid.UUID(u).String() }
-func (u UID) IsNil() bool       { return u == Nil }
-func (u *UID) Scan(src interface{}) error { return (*uuid.UUID)(u).Scan(src) }
+func (u UID) String() string               { return uuid.UUID(u).String() }
+func (u UID) IsNil() bool                  { return u == Nil }
+func (u *UID) Scan(src interface{}) error  { return (*uuid.UUID)(u).Scan(src) }
 func (u UID) Value() (driver.Value, error) { return uuid.UUID(u).Value() }
 func (u UID) MarshalJSON() ([]byte, error) { return json.Marshal(uuid.UUID(u).String()) }
 func (u *UID) UnmarshalJSON(data []byte) error {
 	var s string
-	if err := json.Unmarshal(data, &s); err != nil { return err }
+	if err := json.Unmarshal(data, &s); err != nil {
+		return err
+	}
 	parsed, err := uuid.Parse(s)
-	if err != nil { return fmt.Errorf("uid: invalid UUID: %s", s) }
+	if err != nil {
+		return fmt.Errorf("uid: invalid UUID: %s", s)
+	}
 	*u = UID(parsed)
 	return nil
 }

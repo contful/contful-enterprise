@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/contful/contful-enterprise/shared/uid"
+	"github.com/contful/contful/admin/internal/model"
 	"github.com/redis/go-redis/v9"
 	"github.com/rs/zerolog/log"
-	"github.com/contful/contful/admin/internal/model"
 	"gorm.io/gorm"
 )
 
@@ -147,11 +147,11 @@ func (r *UserRepository) List(ctx context.Context, page, pageSize int, includeDe
 	var total int64
 
 	db := r.db.WithContext(ctx).Model(&model.SystemUser{})
-	
+
 	if !includeDeleted {
 		db = db.Where("deleted_time IS NULL")
 	}
-	
+
 	if err := db.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}

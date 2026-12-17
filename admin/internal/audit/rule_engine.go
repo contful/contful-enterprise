@@ -41,11 +41,11 @@ type Rule struct {
 
 // RuleEngine 规则引擎
 type RuleEngine struct {
-	mu        sync.RWMutex
-	rules     []Rule
-	rulePath  string
-	watcher   *fsnotify.Watcher
-	stopCh    chan struct{}
+	mu       sync.RWMutex
+	rules    []Rule
+	rulePath string
+	watcher  *fsnotify.Watcher
+	stopCh   chan struct{}
 }
 
 // NewRuleEngine 创建规则引擎

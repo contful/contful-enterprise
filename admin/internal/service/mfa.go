@@ -19,8 +19,8 @@ import (
 	"github.com/redis/go-redis/v9"
 	"github.com/rs/zerolog/log"
 
-	"github.com/contful/contful/admin/internal/model"
 	"github.com/contful/contful/admin/internal/crypto"
+	"github.com/contful/contful/admin/internal/model"
 	"github.com/contful/contful/admin/internal/repository"
 )
 
@@ -28,8 +28,8 @@ const (
 	mfaPendingPrefix = "mfa_pending:"
 	mfaPendingTTL    = 5 * time.Minute
 
-	recoveryCodeGroups = 10  // 10 组恢复码
-	recoveryCodeLength = 12  // 每组 12 字符（XXXX-XXXX-XXXX）
+	recoveryCodeGroups = 10 // 10 组恢复码
+	recoveryCodeLength = 12 // 每组 12 字符（XXXX-XXXX-XXXX）
 )
 
 var (

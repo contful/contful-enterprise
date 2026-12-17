@@ -6,10 +6,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/contful/contful-enterprise/shared/uid"
 	"github.com/contful/contful/admin/internal/middleware"
 	"github.com/contful/contful/admin/internal/service"
 	"github.com/gin-gonic/gin"
-	"github.com/contful/contful-enterprise/shared/uid"
 )
 
 // 本文件覆盖 v1.6.11 的 Issue #115 / R4 —— handler 层的 canPublish 判定。

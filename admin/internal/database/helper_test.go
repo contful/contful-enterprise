@@ -6,7 +6,9 @@ import (
 )
 
 func envOr(key, def string) string {
-	if v := os.Getenv(key); v != "" { return v }
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
 	return def
 }
 func envInt(key string, def int) int {

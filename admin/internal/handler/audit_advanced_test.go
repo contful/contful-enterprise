@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/contful/contful/admin/internal/model"
+	"github.com/gin-gonic/gin"
 )
 
 // =============================================================================

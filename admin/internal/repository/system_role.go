@@ -7,15 +7,15 @@ import (
 	"errors"
 	"time"
 
-	"github.com/contful/contful/admin/internal/model"
 	"github.com/contful/contful-enterprise/shared/uid"
+	"github.com/contful/contful/admin/internal/model"
 	"gorm.io/gorm"
 )
 
 var (
-	ErrSystemRoleNotFound     = errors.New("system role not found")
+	ErrSystemRoleNotFound      = errors.New("system role not found")
 	ErrSystemRoleAlreadyExists = errors.New("system role already exists")
-	ErrSystemRoleIsSystem     = errors.New("cannot delete system built-in role")
+	ErrSystemRoleIsSystem      = errors.New("cannot delete system built-in role")
 )
 
 // SystemRoleRepository 系统角色仓储

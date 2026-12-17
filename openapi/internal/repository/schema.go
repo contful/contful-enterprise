@@ -22,14 +22,14 @@ func NewContentSchemaRepository(db *gorm.DB) *ContentSchemaRepository {
 
 // ContentSchema 内容模型（与 Admin API 共享同一 DB）
 type ContentSchema struct {
-	ID          uid.UID   `gorm:"type:uuid;primaryKey"`
-	SiteID      uid.UID   `gorm:"type:uuid;not null;index"`
-	Name        string      `gorm:"size:200;not null"`
-	Slug        string      `gorm:"size:200;not null;index"`
-	Description string      `gorm:"type:text"`
-	CreatedTime time.Time   `gorm:"column:created_time;autoCreateTime"`
-	UpdatedTime time.Time   `gorm:"column:updated_time;autoUpdateTime"`
-	DeletedTime *time.Time  `gorm:"column:deleted_time;type:timestamptz"`
+	ID          uid.UID    `gorm:"type:uuid;primaryKey"`
+	SiteID      uid.UID    `gorm:"type:uuid;not null;index"`
+	Name        string     `gorm:"size:200;not null"`
+	Slug        string     `gorm:"size:200;not null;index"`
+	Description string     `gorm:"type:text"`
+	CreatedTime time.Time  `gorm:"column:created_time;autoCreateTime"`
+	UpdatedTime time.Time  `gorm:"column:updated_time;autoUpdateTime"`
+	DeletedTime *time.Time `gorm:"column:deleted_time;type:timestamptz"`
 }
 
 func (ContentSchema) TableName() string {

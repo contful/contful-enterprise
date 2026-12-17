@@ -364,8 +364,8 @@ func (r *EntryRepository) BatchPublish(ctx context.Context, ids []uid.UID) (int6
 	result := r.db.WithContext(ctx).Model(&model.Entry{}).
 		Where("id IN ?", ids).
 		Updates(map[string]interface{}{
-			"status":          model.EntryStatusPublished,
-			"published_time":  gorm.Expr("NOW()"),
+			"status":         model.EntryStatusPublished,
+			"published_time": gorm.Expr("NOW()"),
 		})
 	return result.RowsAffected, result.Error
 }

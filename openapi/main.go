@@ -17,6 +17,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"github.com/rs/zerolog"
 
+	"github.com/contful/contful-enterprise/shared/uid"
 	"github.com/contful/contful/openapi/internal/config"
 	"github.com/contful/contful/openapi/internal/database"
 	"github.com/contful/contful/openapi/internal/graphql"
@@ -24,7 +25,6 @@ import (
 	"github.com/contful/contful/openapi/internal/model"
 	"github.com/contful/contful/openapi/internal/repository"
 	"github.com/contful/contful/openapi/internal/service"
-	"github.com/contful/contful-enterprise/shared/uid"
 )
 
 func main() {

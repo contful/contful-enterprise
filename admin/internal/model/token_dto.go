@@ -75,7 +75,7 @@ type APITokenUpdate struct {
 	ExpiresTime *time.Time `json:"expires_time"`
 	// ExpiresInDays 相对有效期（天，v1.9.1）。
 	// nil → 不动有效期；0 → 清空（切成永久）；> 0 → now + N 天重新计算；< 0 → 400。
-	ExpiresInDays *int   `json:"expires_in_days"`
+	ExpiresInDays *int    `json:"expires_in_days"`
 	Status        *string `json:"status"`
 	// Scopes 权限范围（v1.9）。nil/未传 → 保持原值不动；空数组 → 400；未知值 → 400。
 	Scopes *[]string `json:"scopes"`
@@ -83,8 +83,8 @@ type APITokenUpdate struct {
 
 // APITokenResponse API Token 响应
 type APITokenResponse struct {
-	ID           uid.UID   `json:"id"`
-	SiteID       uid.UID   `json:"site_id"`
+	ID           uid.UID     `json:"id"`
+	SiteID       uid.UID     `json:"site_id"`
 	Name         string      `json:"name"`
 	Description  string      `json:"description,omitempty"`
 	TokenPrefix  string      `json:"token_prefix"`
@@ -92,7 +92,7 @@ type APITokenResponse struct {
 	Status       TokenStatus `json:"status"`
 	LastUsedTime *time.Time  `json:"last_used_time,omitempty"`
 	LastUsedIP   *string     `json:"last_used_ip,omitempty"`
-	CreatedBy    *uid.UID  `json:"created_by,omitempty"`
+	CreatedBy    *uid.UID    `json:"created_by,omitempty"`
 	Scopes       []string    `json:"scopes"`
 	CreatedTime  time.Time   `json:"created_time"`
 	UpdatedTime  time.Time   `json:"updated_time"`

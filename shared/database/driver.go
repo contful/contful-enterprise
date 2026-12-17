@@ -25,7 +25,7 @@ func CurrentDBType() string { return currentDBType }
 
 type DSNConfig struct {
 	DBType, Host, User, Password, Name, Schema, SSLMode string
-	Port                                                 int
+	Port                                                int
 }
 
 func Open(cfg *DSNConfig, maxOpen, maxIdle int, maxLifetime int) (*gorm.DB, error) {
@@ -112,7 +112,9 @@ func dmFixSQL(sql string) string {
 	// 2. LIMIT/OFFSET → FETCH FIRST
 	return dmLimitRe.ReplaceAllStringFunc(sql, func(m string) string {
 		parts := dmLimitRe.FindStringSubmatch(m)
-		if parts == nil { return m }
+		if parts == nil {
+			return m
+		}
 		if parts[3] != "" {
 			return fmt.Sprintf("OFFSET %s ROWS FETCH NEXT %s ROWS ONLY", parts[3], parts[1])
 		}

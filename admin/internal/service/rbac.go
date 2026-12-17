@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/contful/contful-enterprise/shared/uid"
 	"github.com/contful/contful/admin/internal/model"
 	"github.com/contful/contful/admin/internal/repository"
-	"github.com/contful/contful-enterprise/shared/uid"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
@@ -373,16 +373,16 @@ func (s *RBACService) GetPermissionsMeta() map[string]interface{} {
 // fallbackPermissionsMeta 硬编码降级（DB 不可用时）
 func (s *RBACService) fallbackPermissionsMeta() map[string]interface{} {
 	return map[string]interface{}{
-		"users":          map[string]string{"read": "查看用户", "write": "管理用户", "delete": "删除用户"},
-		"sites":          map[string]string{"read": "查看站点", "write": "管理站点", "delete": "删除站点"},
-		"tokens":         map[string]string{"read": "查看 Token", "write": "管理 Token", "delete": "删除 Token"},
-		"settings":       map[string]string{"read": "查看设置", "write": "修改设置"},
-		"audit":          map[string]string{"read": "查看审计日志", "export": "导出审计日志"},
-		"roles":          map[string]string{"read": "查看角色", "write": "管理角色", "delete": "删除角色"},
-		"dashboard":      map[string]string{"read": "查看仪表盘"},
-		"schema": map[string]string{"read": "查看模型", "write": "管理模型", "delete": "删除模型"},
-		"entry":          map[string]string{"read": "查看条目", "write": "编辑条目", "publish": "发布", "delete": "删除条目"},
-		"asset":          map[string]string{"read": "查看文件", "write": "管理文件", "delete": "删除文件"},
+		"users":     map[string]string{"read": "查看用户", "write": "管理用户", "delete": "删除用户"},
+		"sites":     map[string]string{"read": "查看站点", "write": "管理站点", "delete": "删除站点"},
+		"tokens":    map[string]string{"read": "查看 Token", "write": "管理 Token", "delete": "删除 Token"},
+		"settings":  map[string]string{"read": "查看设置", "write": "修改设置"},
+		"audit":     map[string]string{"read": "查看审计日志", "export": "导出审计日志"},
+		"roles":     map[string]string{"read": "查看角色", "write": "管理角色", "delete": "删除角色"},
+		"dashboard": map[string]string{"read": "查看仪表盘"},
+		"schema":    map[string]string{"read": "查看模型", "write": "管理模型", "delete": "删除模型"},
+		"entry":     map[string]string{"read": "查看条目", "write": "编辑条目", "publish": "发布", "delete": "删除条目"},
+		"asset":     map[string]string{"read": "查看文件", "write": "管理文件", "delete": "删除文件"},
 	}
 }
 

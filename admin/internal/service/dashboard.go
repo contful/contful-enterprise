@@ -6,18 +6,18 @@ package service
 import (
 	"context"
 
-	"github.com/contful/contful/admin/internal/model"
 	"github.com/contful/contful-enterprise/shared/uid"
+	"github.com/contful/contful/admin/internal/model"
 	"gorm.io/gorm"
 )
 
 // DashboardStats 仪表盘统计数据
 type DashboardStats struct {
-	Sites    int64 `json:"sites"`
-	Schemas  int64 `json:"schemas,omitempty"`
-	Entries  int64 `json:"entries,omitempty"`
-	Assets   int64 `json:"assets"`
-	Users    int64 `json:"users"`
+	Sites     int64 `json:"sites"`
+	Schemas   int64 `json:"schemas,omitempty"`
+	Entries   int64 `json:"entries,omitempty"`
+	Assets    int64 `json:"assets"`
+	Users     int64 `json:"users"`
 	APITokens int64 `json:"api_tokens"`
 }
 

@@ -23,7 +23,7 @@ type ObjectInfo struct {
 type WriteOptions struct {
 	ContentType  string
 	CacheControl string // e.g. "public, max-age=31536000"
-	Metadata    map[string]string
+	Metadata     map[string]string
 }
 
 // ReadOptions 读取选项

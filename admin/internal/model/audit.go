@@ -54,17 +54,17 @@ const (
 
 // AuditLog 审计日志
 type AuditLog struct {
-	ID             uid.UID         `json:"id" gorm:"primary_key;default:gen_random_uuid()"`
-	SiteID         *uid.UID        `json:"site_id" gorm:"index"`
-	UserID         *uid.UID        `json:"user_id" gorm:"index"`
-	Action         string          `json:"action" gorm:"type:varchar(100);not null"`
-	ResourceType   string          `json:"resource_type" gorm:"type:varchar(100)"`
-	ResourceID     *uid.UID        `json:"resource_id" gorm:"type:uuid"`
-	Level          AuditLevel      `json:"level" gorm:"type:audit_level;not null;default:'info'"`
-	Category       AuditType       `json:"category" gorm:"type:audit_type;not null;index"`
-	Details        string          `json:"details" gorm:"type:text"`
-	IPAddress      string          `json:"ip_address" gorm:"type:inet"`
-	UserAgent      string          `json:"user_agent" gorm:"type:text"`
+	ID           uid.UID    `json:"id" gorm:"primary_key;default:gen_random_uuid()"`
+	SiteID       *uid.UID   `json:"site_id" gorm:"index"`
+	UserID       *uid.UID   `json:"user_id" gorm:"index"`
+	Action       string     `json:"action" gorm:"type:varchar(100);not null"`
+	ResourceType string     `json:"resource_type" gorm:"type:varchar(100)"`
+	ResourceID   *uid.UID   `json:"resource_id" gorm:"type:uuid"`
+	Level        AuditLevel `json:"level" gorm:"type:audit_level;not null;default:'info'"`
+	Category     AuditType  `json:"category" gorm:"type:audit_type;not null;index"`
+	Details      string     `json:"details" gorm:"type:text"`
+	IPAddress    string     `json:"ip_address" gorm:"type:inet"`
+	UserAgent    string     `json:"user_agent" gorm:"type:text"`
 	// 新增字段（企业版审计增强）
 	RequestBody    *string         `json:"request_body,omitempty" gorm:"type:text"`
 	ResponseStatus *int16          `json:"response_status,omitempty"`

@@ -6,11 +6,11 @@ package handler
 import (
 	"net/http"
 
+	"github.com/contful/contful-enterprise/shared/uid"
 	"github.com/contful/contful/admin/internal/middleware"
 	"github.com/contful/contful/admin/internal/model"
 	"github.com/contful/contful/admin/internal/service"
 	"github.com/gin-gonic/gin"
-	"github.com/contful/contful-enterprise/shared/uid"
 )
 
 // DashboardHandler 仪表盘处理器

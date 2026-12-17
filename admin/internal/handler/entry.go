@@ -10,10 +10,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/contful/contful-enterprise/shared/uid"
 	"github.com/contful/contful/admin/internal/middleware"
 	"github.com/contful/contful/admin/internal/model"
 	"github.com/contful/contful/admin/internal/service"
-	"github.com/contful/contful-enterprise/shared/uid"
 	"github.com/gin-gonic/gin"
 	"github.com/rs/zerolog/log"
 )

@@ -12,33 +12,33 @@ import (
 
 // AssetCreate 创建资源请求
 type AssetCreate struct {
-	FolderID   *uid.UID      `json:"folder_id"`
-	Name       string          `json:"name" binding:"required"`
-	Alt        string          `json:"alt"`
-	Title      string          `json:"title"`
-	Caption    string          `json:"caption"`
-	AltText    string          `json:"alt_text"`
-	Description string        `json:"description"`
-	Tags       []string        `json:"tags"`
-	Visibility *AssetVisibility `json:"visibility"`
+	FolderID    *uid.UID         `json:"folder_id"`
+	Name        string           `json:"name" binding:"required"`
+	Alt         string           `json:"alt"`
+	Title       string           `json:"title"`
+	Caption     string           `json:"caption"`
+	AltText     string           `json:"alt_text"`
+	Description string           `json:"description"`
+	Tags        []string         `json:"tags"`
+	Visibility  *AssetVisibility `json:"visibility"`
 }
 
 // AssetUpdate 更新资源请求
 type AssetUpdate struct {
-	FolderID    *uid.UID      `json:"folder_id"`
-	Name        *string         `json:"name"`
-	Alt         *string         `json:"alt"`
-	Title       *string         `json:"title"`
-	Caption     *string         `json:"caption"`
-	AltText     *string         `json:"alt_text"`
-	Description *string         `json:"description"`
-	Tags        []string        `json:"tags"`
+	FolderID    *uid.UID         `json:"folder_id"`
+	Name        *string          `json:"name"`
+	Alt         *string          `json:"alt"`
+	Title       *string          `json:"title"`
+	Caption     *string          `json:"caption"`
+	AltText     *string          `json:"alt_text"`
+	Description *string          `json:"description"`
+	Tags        []string         `json:"tags"`
 	Visibility  *AssetVisibility `json:"visibility"`
 }
 
 // AssetUpload 上传响应
 type AssetUpload struct {
-	ID           uid.UID `json:"id"`
+	ID           uid.UID   `json:"id"`
 	UUID         string    `json:"uuid"`
 	Name         string    `json:"name"`
 	OriginalName string    `json:"original_name"`
@@ -53,60 +53,60 @@ type AssetUpload struct {
 	URL          string    `json:"url"`
 	ThumbnailURL *string   `json:"thumbnail_url,omitempty"`
 	FileHash     string    `json:"file_hash"`
-	CreatedTime    time.Time `json:"created_time"`
+	CreatedTime  time.Time `json:"created_time"`
 }
 
 // AssetResponse 资源响应
 type AssetResponse struct {
-	ID           uid.UID       `json:"id"`
-	SiteID       uid.UID       `json:"site_id"`
-	FolderID     *uid.UID      `json:"folder_id,omitempty"`
-	UUID         string          `json:"uuid"`
-	Name         string          `json:"name"`
-	OriginalName string          `json:"original_name"`
-	Slug         string          `json:"slug"`
-	Type         AssetType       `json:"type"`
-	MimeType     string          `json:"mime_type"`
-	Extension    string          `json:"extension"`
-	Size         int64           `json:"size"`
-	Width        *int            `json:"width,omitempty"`
-	Height       *int            `json:"height,omitempty"`
-	Duration     *float64        `json:"duration,omitempty"`
-	Path         string          `json:"path"`
-	URL          string          `json:"url"`
-	ThumbnailURL *string         `json:"thumbnail_url,omitempty"`
-	Alt          string          `json:"alt,omitempty"`
-	Title        string          `json:"title,omitempty"`
-	Caption      string          `json:"caption,omitempty"`
-	AltText      string          `json:"alt_text,omitempty"`
-	Description  string          `json:"description,omitempty"`
-	Tags         []string        `json:"tags,omitempty"`
-	Metadata     JSONB           `json:"metadata,omitempty"`
-	Visibility   AssetVisibility `json:"visibility"`
-	FileHash     string          `json:"file_hash"`
-	Disk         string          `json:"disk"`
-	DownloadCount int            `json:"download_count"`
-	UsedCount    int             `json:"used_count"`
-	CreatedBy    *uid.UID      `json:"created_by,omitempty"`
-	CreatedTime    time.Time       `json:"created_time"`
-	UpdatedTime    time.Time       `json:"updated_time"`
+	ID            uid.UID         `json:"id"`
+	SiteID        uid.UID         `json:"site_id"`
+	FolderID      *uid.UID        `json:"folder_id,omitempty"`
+	UUID          string          `json:"uuid"`
+	Name          string          `json:"name"`
+	OriginalName  string          `json:"original_name"`
+	Slug          string          `json:"slug"`
+	Type          AssetType       `json:"type"`
+	MimeType      string          `json:"mime_type"`
+	Extension     string          `json:"extension"`
+	Size          int64           `json:"size"`
+	Width         *int            `json:"width,omitempty"`
+	Height        *int            `json:"height,omitempty"`
+	Duration      *float64        `json:"duration,omitempty"`
+	Path          string          `json:"path"`
+	URL           string          `json:"url"`
+	ThumbnailURL  *string         `json:"thumbnail_url,omitempty"`
+	Alt           string          `json:"alt,omitempty"`
+	Title         string          `json:"title,omitempty"`
+	Caption       string          `json:"caption,omitempty"`
+	AltText       string          `json:"alt_text,omitempty"`
+	Description   string          `json:"description,omitempty"`
+	Tags          []string        `json:"tags,omitempty"`
+	Metadata      JSONB           `json:"metadata,omitempty"`
+	Visibility    AssetVisibility `json:"visibility"`
+	FileHash      string          `json:"file_hash"`
+	Disk          string          `json:"disk"`
+	DownloadCount int             `json:"download_count"`
+	UsedCount     int             `json:"used_count"`
+	CreatedBy     *uid.UID        `json:"created_by,omitempty"`
+	CreatedTime   time.Time       `json:"created_time"`
+	UpdatedTime   time.Time       `json:"updated_time"`
 }
 
 // AssetListResponse 资源列表响应
 type AssetListResponse struct {
-	Items      []AssetResponse `json:"items"`
-	Total      int64           `json:"total"`
-	Page       int             `json:"page"`
-	PageSize   int             `json:"page_size"`
+	Items    []AssetResponse `json:"items"`
+	Total    int64           `json:"total"`
+	Page     int             `json:"page"`
+	PageSize int             `json:"page_size"`
 }
 
 // AssetListFilter 资源列表过滤条件
 type AssetListFilter struct {
-	FolderID  *uid.UID      `json:"folder_id"`
-	Type      *AssetType      `json:"type"`
-	Extension *string         `json:"extension"`
-	Tag       *string         `json:"tag"`
-	Keyword   *string         `json:"keyword"` // 搜索名称
+	FolderID  *uid.UID   `json:"folder_id"`
+	Type      *AssetType `json:"type"`
+	Extension *string    `json:"extension"`
+	Tag       *string    `json:"tag"`
+	Keyword   *string    `json:"keyword"` // 搜索名称
 	// IDs 按 ID 批量回查（GET /assets?ids=，v1.8.0，对称 options?ids=）。
 	// 非空时**忽略** FolderID / Type / Extension / Tag / Keyword（ids 优先），
 	// total = 命中数，排序仍按 created_time DESC。
@@ -119,17 +119,17 @@ type AssetListFilter struct {
 // 元素字段足够前端渲染缩略图/文件名 + 后续 P1 多选不改结构。
 // `url` 直接用上传时落库的 `asset.url`（`{storage.base_url}/{key}`，F17），读侧不重新拼。
 type AssetSummaryItem struct {
-	ID           uid.UID   `json:"id"`
-	Type         string    `json:"type"`
-	Name         string    `json:"name"`
-	OriginalName string    `json:"original_name"`
-	URL          string    `json:"url"`
-	ThumbnailURL *string   `json:"thumbnail_url,omitempty"`
-	MimeType     string    `json:"mime_type"`
-	Width        *int      `json:"width,omitempty"`
-	Height       *int      `json:"height,omitempty"`
-	Alt          string    `json:"alt,omitempty"`
-	Title        string    `json:"title,omitempty"`
+	ID           uid.UID `json:"id"`
+	Type         string  `json:"type"`
+	Name         string  `json:"name"`
+	OriginalName string  `json:"original_name"`
+	URL          string  `json:"url"`
+	ThumbnailURL *string `json:"thumbnail_url,omitempty"`
+	MimeType     string  `json:"mime_type"`
+	Width        *int    `json:"width,omitempty"`
+	Height       *int    `json:"height,omitempty"`
+	Alt          string  `json:"alt,omitempty"`
+	Title        string  `json:"title,omitempty"`
 }
 
 // AssetSummaryOf 从 model.Asset 取摘要（唯一实现点，避免 N 处重复挑字段）。
@@ -157,16 +157,16 @@ func AssetSummaryOf(a Asset) AssetSummaryItem {
 // 只带前端弹窗需要的三个字段：哪个资源、叫什么名、还被多少处内容引用。
 // 与 ReferencedError 的 409 同源形态（HTTP 409 + data.blocked[{…}]）。
 type AssetInUseItem struct {
-	AssetID   uid.UID   `json:"asset_id"`
-	Name      string    `json:"name"`
-	UsedCount int       `json:"used_count"`
+	AssetID   uid.UID `json:"asset_id"`
+	Name      string  `json:"name"`
+	UsedCount int     `json:"used_count"`
 }
 
 // AssetUploadRequest 上传请求
 type AssetUploadRequest struct {
 	FolderID *uid.UID `form:"folder_id"`
-	Alt      string     `form:"alt"`
-	Title    string     `form:"title"`
+	Alt      string   `form:"alt"`
+	Title    string   `form:"title"`
 }
 
 // ============ Folder DTO ============
@@ -174,31 +174,31 @@ type AssetUploadRequest struct {
 // FolderCreate 创建文件夹请求
 type FolderCreate struct {
 	ParentID  *uid.UID `json:"parent_id"`
-	Name      string     `json:"name" binding:"required"`
-	SortOrder int        `json:"sort_order"`
+	Name      string   `json:"name" binding:"required"`
+	SortOrder int      `json:"sort_order"`
 }
 
 // FolderUpdate 更新文件夹请求
 type FolderUpdate struct {
 	ParentID  *uid.UID `json:"parent_id"`
-	Name      *string    `json:"name"`
-	SortOrder *int       `json:"sort_order"`
+	Name      *string  `json:"name"`
+	SortOrder *int     `json:"sort_order"`
 }
 
 // FolderResponse 文件夹响应
 type FolderResponse struct {
-	ID        uid.UID       `json:"id"`
-	SiteID    uid.UID       `json:"site_id"`
-	ParentID  *uid.UID      `json:"parent_id,omitempty"`
-	Name      string          `json:"name"`
-	Slug      string          `json:"slug"`
-	Path      string          `json:"path"`
-	SortOrder int             `json:"sort_order"`
-	Children  []FolderResponse `json:"children,omitempty"`
-	Assets    []AssetResponse  `json:"assets,omitempty"`
-	CreatedBy *uid.UID      `json:"created_by,omitempty"`
-	CreatedTime time.Time       `json:"created_time"`
-	UpdatedTime time.Time       `json:"updated_time"`
+	ID          uid.UID          `json:"id"`
+	SiteID      uid.UID          `json:"site_id"`
+	ParentID    *uid.UID         `json:"parent_id,omitempty"`
+	Name        string           `json:"name"`
+	Slug        string           `json:"slug"`
+	Path        string           `json:"path"`
+	SortOrder   int              `json:"sort_order"`
+	Children    []FolderResponse `json:"children,omitempty"`
+	Assets      []AssetResponse  `json:"assets,omitempty"`
+	CreatedBy   *uid.UID         `json:"created_by,omitempty"`
+	CreatedTime time.Time        `json:"created_time"`
+	UpdatedTime time.Time        `json:"updated_time"`
 }
 
 // ToResponse 转换为响应
@@ -234,22 +234,22 @@ func (a *Asset) ToResponse() AssetResponse {
 		DownloadCount: a.DownloadCount,
 		UsedCount:     a.UsedCount,
 		CreatedBy:     a.CreatedBy,
-		CreatedTime:     a.CreatedTime,
-		UpdatedTime:     a.UpdatedTime,
+		CreatedTime:   a.CreatedTime,
+		UpdatedTime:   a.UpdatedTime,
 	}
 }
 
 // ToFolderResponse 转换为文件夹响应
 func (f *AssetFolder) ToFolderResponse() FolderResponse {
 	resp := FolderResponse{
-		ID:        f.ID,
-		SiteID:    f.SiteID,
-		ParentID:  f.ParentID,
-		Name:      f.Name,
-		Slug:      f.Slug,
-		Path:      f.Path,
-		SortOrder: f.SortOrder,
-		CreatedBy: f.CreatedBy,
+		ID:          f.ID,
+		SiteID:      f.SiteID,
+		ParentID:    f.ParentID,
+		Name:        f.Name,
+		Slug:        f.Slug,
+		Path:        f.Path,
+		SortOrder:   f.SortOrder,
+		CreatedBy:   f.CreatedBy,
 		CreatedTime: f.CreatedTime,
 		UpdatedTime: f.UpdatedTime,
 	}

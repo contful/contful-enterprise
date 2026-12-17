@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/contful/contful/openapi/internal/repository"
 	"github.com/contful/contful-enterprise/shared/uid"
+	"github.com/contful/contful/openapi/internal/repository"
 	"github.com/graphql-go/graphql"
 )
 

@@ -14,26 +14,26 @@ type ContentSchemaKind string
 
 const (
 	ContentSchemaKindCollection ContentSchemaKind = "collection" // 集合类型（多条目）
-	ContentSchemaKindSingle    ContentSchemaKind = "single"      // 单条类型
+	ContentSchemaKindSingle     ContentSchemaKind = "single"     // 单条类型
 )
 
 // ContentSchema 内容模型
 type ContentSchema struct {
-	ID                   uid.UID        `json:"id" gorm:"primaryKey;default:gen_random_uuid()"`
-	SiteID               uid.UID        `json:"site_id" gorm:"not null;index"`
-	Name                 string           `json:"name" gorm:"size:200;not null"`
-	Slug                 string           `json:"slug" gorm:"size:100;not null;index"`
-	Description          string           `json:"description" gorm:"type:text"`
-	Kind                 ContentSchemaKind  `json:"kind" gorm:"type:schema_kind;not null;default:'collection'"`
-	VersioningEnabled    bool             `json:"versioning_enabled" gorm:"default:false"`
-	DraftAutosaveInterval *int            `json:"draft_autosave_interval" gorm:"default:null"`
-	IsActive             bool             `json:"is_active" gorm:"default:true"`
-	SortOrder            int              `json:"sort_order" gorm:"default:0"`
-	DataSignature       string           `json:"-" gorm:"type:varchar(256);not null;default:''"` // 防篡改签名（HMAC-SHA256 hex）
-	CreatedBy            *uid.UID       `json:"created_by" gorm:"type:uuid"`
-	CreatedTime            time.Time        `json:"created_time" gorm:"autoCreateTime"`
-	UpdatedTime            time.Time        `json:"updated_time" gorm:"autoUpdateTime"`
-	DeletedAt              gorm.DeletedAt    `json:"deleted_time" gorm:"column:deleted_time;index"`
+	ID                    uid.UID           `json:"id" gorm:"primaryKey;default:gen_random_uuid()"`
+	SiteID                uid.UID           `json:"site_id" gorm:"not null;index"`
+	Name                  string            `json:"name" gorm:"size:200;not null"`
+	Slug                  string            `json:"slug" gorm:"size:100;not null;index"`
+	Description           string            `json:"description" gorm:"type:text"`
+	Kind                  ContentSchemaKind `json:"kind" gorm:"type:schema_kind;not null;default:'collection'"`
+	VersioningEnabled     bool              `json:"versioning_enabled" gorm:"default:false"`
+	DraftAutosaveInterval *int              `json:"draft_autosave_interval" gorm:"default:null"`
+	IsActive              bool              `json:"is_active" gorm:"default:true"`
+	SortOrder             int               `json:"sort_order" gorm:"default:0"`
+	DataSignature         string            `json:"-" gorm:"type:varchar(256);not null;default:''"` // 防篡改签名（HMAC-SHA256 hex）
+	CreatedBy             *uid.UID          `json:"created_by" gorm:"type:uuid"`
+	CreatedTime           time.Time         `json:"created_time" gorm:"autoCreateTime"`
+	UpdatedTime           time.Time         `json:"updated_time" gorm:"autoUpdateTime"`
+	DeletedAt             gorm.DeletedAt    `json:"deleted_time" gorm:"column:deleted_time;index"`
 
 	// 关联
 	Fields []Field `json:"fields,omitempty" gorm:"foreignKey:schema_id;references:ID"`
@@ -46,21 +46,21 @@ func (ContentSchema) TableName() string {
 
 // Field 字段定义
 type Field struct {
-	ID                  uid.UID  `json:"id" gorm:"primaryKey;default:gen_random_uuid()"`
-	ContentSchemaID       uid.UID  `json:"schema_id" gorm:"column:schema_id;not null;index"`
-	Name                string     `json:"name" gorm:"size:100;not null"`
-	Label               string     `json:"label" gorm:"size:200;not null"`
-	Description         string     `json:"description" gorm:"type:text"`
-	FieldType           string     `json:"field_type" gorm:"type:field_type;not null"`
-	Config              JSONB      `json:"config" gorm:"type:jsonb;default:'{}'"`
-	Validation          JSONB      `json:"validation" gorm:"type:jsonb;default:'{}'"`
-	Display             JSONB      `json:"display" gorm:"type:jsonb;default:'{}'"`
-	DefaultValue        *JSONB     `json:"default_value" gorm:"type:jsonb"`
-	SortOrder           int        `json:"sort_order" gorm:"default:0"`
-	ConditionalDisplay  *JSONB      `json:"conditional_display" gorm:"type:jsonb"`
-	CreatedTime           time.Time  `json:"created_time" gorm:"autoCreateTime"`
-	UpdatedTime           time.Time  `json:"updated_time" gorm:"autoUpdateTime"`
-	DeletedAt              gorm.DeletedAt `json:"deleted_time" gorm:"column:deleted_time;index"`
+	ID                 uid.UID        `json:"id" gorm:"primaryKey;default:gen_random_uuid()"`
+	ContentSchemaID    uid.UID        `json:"schema_id" gorm:"column:schema_id;not null;index"`
+	Name               string         `json:"name" gorm:"size:100;not null"`
+	Label              string         `json:"label" gorm:"size:200;not null"`
+	Description        string         `json:"description" gorm:"type:text"`
+	FieldType          string         `json:"field_type" gorm:"type:field_type;not null"`
+	Config             JSONB          `json:"config" gorm:"type:jsonb;default:'{}'"`
+	Validation         JSONB          `json:"validation" gorm:"type:jsonb;default:'{}'"`
+	Display            JSONB          `json:"display" gorm:"type:jsonb;default:'{}'"`
+	DefaultValue       *JSONB         `json:"default_value" gorm:"type:jsonb"`
+	SortOrder          int            `json:"sort_order" gorm:"default:0"`
+	ConditionalDisplay *JSONB         `json:"conditional_display" gorm:"type:jsonb"`
+	CreatedTime        time.Time      `json:"created_time" gorm:"autoCreateTime"`
+	UpdatedTime        time.Time      `json:"updated_time" gorm:"autoUpdateTime"`
+	DeletedAt          gorm.DeletedAt `json:"deleted_time" gorm:"column:deleted_time;index"`
 }
 
 // TableName 表名

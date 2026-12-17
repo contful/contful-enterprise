@@ -7,11 +7,11 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/contful/contful-enterprise/shared/uid"
 	"github.com/contful/contful/admin/internal/model"
 	"github.com/contful/contful/admin/internal/repository"
 	"github.com/contful/contful/admin/internal/service"
+	"github.com/gin-gonic/gin"
 )
 
 // QueryTemplateHandler 查询模板处理器

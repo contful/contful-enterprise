@@ -81,14 +81,14 @@ func (s *UserService) Create(ctx context.Context, req *model.CreateUserRequest) 
 
 	now := time.Now()
 	user := &model.SystemUser{
-		ID:                uid.New(),
-		Email:             req.Email,
-		PasswordHash:      string(hashed),
-		Nickname:          req.Nickname,
-		Status:            model.UserStatusActive,
-		IsSuperAdmin:      req.IsSuperAdmin,
-		CreatedTime:        now,
-		UpdatedTime:        now,
+		ID:                  uid.New(),
+		Email:               req.Email,
+		PasswordHash:        string(hashed),
+		Nickname:            req.Nickname,
+		Status:              model.UserStatusActive,
+		IsSuperAdmin:        req.IsSuperAdmin,
+		CreatedTime:         now,
+		UpdatedTime:         now,
 		PasswordChangedTime: &now, // 创建用户时设置密码修改时间
 	}
 
@@ -252,14 +252,14 @@ func (s *UserService) ResetPassword(ctx context.Context, id uid.UID, newPassword
 
 func toUserResponse(u *model.SystemUser) *model.UserResponse {
 	resp := &model.UserResponse{
-		ID:                u.ID,
-		Email:             u.Email,
-		Nickname:          u.Nickname,
-		AvatarURL:         u.AvatarURL,
-		Status:            u.Status,
-		IsSuperAdmin:      u.IsSuperAdmin,
-		MFAEnabled:        u.MFAEnabled,
-		CreatedTime:       u.CreatedTime,
+		ID:                  u.ID,
+		Email:               u.Email,
+		Nickname:            u.Nickname,
+		AvatarURL:           u.AvatarURL,
+		Status:              u.Status,
+		IsSuperAdmin:        u.IsSuperAdmin,
+		MFAEnabled:          u.MFAEnabled,
+		CreatedTime:         u.CreatedTime,
 		PasswordChangedTime: u.PasswordChangedTime,
 	}
 	if u.DeletedAt.Valid {
@@ -366,4 +366,3 @@ func (s *UserService) UploadAvatar(ctx context.Context, userID uid.UID, file io.
 
 	return avatarURL, nil
 }
-

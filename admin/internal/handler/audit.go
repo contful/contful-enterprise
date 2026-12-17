@@ -10,15 +10,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/contful/contful-enterprise/shared/uid"
 	"github.com/contful/contful/admin/internal/model"
 	"github.com/contful/contful/admin/internal/service"
+	"github.com/gin-gonic/gin"
 )
 
 // AuditHandler 审计日志处理器
 type AuditHandler struct {
-	auditService *service.AuditService
+	auditService  *service.AuditService
 	exportService *service.ExportService
 }
 

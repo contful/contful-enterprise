@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/contful/contful-enterprise/shared/uid"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/redis/go-redis/v9"
 	"github.com/rs/zerolog/log"
 	"golang.org/x/crypto/bcrypt"
@@ -34,15 +34,15 @@ var ErrAccountLocked = errors.New("账户已被临时锁定，请稍后再试")
 
 // AuthService 认证服务
 type AuthService struct {
-	userRepo        *repository.UserRepository
-	siteRepo        *repository.SiteRepository
-	configRepo      *repository.SystemConfigRepository
-	auditRepo       *repository.AuditRepository
-	configSvc       *ConfigService // 用于 AuditLog 数据签名
-	mfaService      *MFAService    // MFA 双因子认证（可空，启用时注入）
-	redis           *redis.Client
-	jwtSecret       []byte
-	accessTTL       time.Duration
+	userRepo   *repository.UserRepository
+	siteRepo   *repository.SiteRepository
+	configRepo *repository.SystemConfigRepository
+	auditRepo  *repository.AuditRepository
+	configSvc  *ConfigService // 用于 AuditLog 数据签名
+	mfaService *MFAService    // MFA 双因子认证（可空，启用时注入）
+	redis      *redis.Client
+	jwtSecret  []byte
+	accessTTL  time.Duration
 	// P2-002: 账户锁定默认值（实际从 system_config 动态读取）
 }
 
@@ -56,14 +56,14 @@ func NewAuthService(
 	configSvc *ConfigService,
 ) *AuthService {
 	return &AuthService{
-		userRepo:        userRepo,
-		siteRepo:        siteRepo,
-		configRepo:      configRepo,
-		auditRepo:       auditRepo,
-		configSvc:       configSvc,
-		redis:           redisClient,
-		jwtSecret:     []byte(jwtSecret),
-		accessTTL:     15 * time.Minute,
+		userRepo:   userRepo,
+		siteRepo:   siteRepo,
+		configRepo: configRepo,
+		auditRepo:  auditRepo,
+		configSvc:  configSvc,
+		redis:      redisClient,
+		jwtSecret:  []byte(jwtSecret),
+		accessTTL:  15 * time.Minute,
 	}
 }
 
@@ -74,10 +74,10 @@ func (s *AuthService) SetMFAService(mfaSvc *MFAService) {
 
 // JWT Claims
 type JWTClaims struct {
-	UserID            uid.UID `json:"user_id"`
-	Email             string    `json:"email"`
-	IsSuperAdmin      bool      `json:"is_super_admin"`
-	MFASetupRequired  bool      `json:"mfa_setup_required,omitempty"`
+	UserID           uid.UID `json:"user_id"`
+	Email            string  `json:"email"`
+	IsSuperAdmin     bool    `json:"is_super_admin"`
+	MFASetupRequired bool    `json:"mfa_setup_required,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -432,14 +432,14 @@ func (s *AuthService) generateRefreshToken(ctx context.Context, userID uid.UID) 
 
 func (s *AuthService) toUserResponse(user *model.SystemUser) *model.UserResponse {
 	resp := &model.UserResponse{
-		ID:                user.ID,
-		Email:             user.Email,
-		Nickname:          user.Nickname,
-		AvatarURL:         user.AvatarURL,
-		Status:            user.Status,
-		IsSuperAdmin:      user.IsSuperAdmin,
-		MFAEnabled:        user.MFAEnabled,
-		CreatedTime:       user.CreatedTime,
+		ID:                  user.ID,
+		Email:               user.Email,
+		Nickname:            user.Nickname,
+		AvatarURL:           user.AvatarURL,
+		Status:              user.Status,
+		IsSuperAdmin:        user.IsSuperAdmin,
+		MFAEnabled:          user.MFAEnabled,
+		CreatedTime:         user.CreatedTime,
 		PasswordChangedTime: user.PasswordChangedTime,
 	}
 	if user.DeletedAt.Valid {
@@ -498,7 +498,7 @@ func (s *AuthService) IssueTokens(ctx context.Context, user *model.SystemUser, i
 	}
 
 	return &model.LoginResponse{
-		User:              s.toUserResponse(user),
+		User:               s.toUserResponse(user),
 		AccessToken:        accessToken,
 		RefreshToken:       refreshToken,
 		PasswordExpired:    passwordExpired,

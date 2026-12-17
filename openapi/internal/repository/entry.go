@@ -24,9 +24,9 @@ func NewEntryRepository(db *gorm.DB) *EntryRepository {
 // Field 字段定义（最小化，供 EntryValue Preload 用）
 type Field struct {
 	ID        uid.UID `gorm:"type:uuid;primaryKey"`
-	Name      string    `gorm:"size:200;not null"`  // 字段标识名（即 slug）
-	Label     string    `gorm:"size:200;not null"`  // 显示名称
-	FieldType string    `gorm:"column:field_type;size:50;not null"`
+	Name      string  `gorm:"size:200;not null"` // 字段标识名（即 slug）
+	Label     string  `gorm:"size:200;not null"` // 显示名称
+	FieldType string  `gorm:"column:field_type;size:50;not null"`
 }
 
 func (Field) TableName() string {
@@ -63,11 +63,11 @@ func (j JSONBValue) Value() (interface{}, error) {
 
 // EntryValue 字段值
 type EntryValue struct {
-	ID        uid.UID  `gorm:"type:uuid;primaryKey"`
-	EntryID   uid.UID  `gorm:"type:uuid;not null;index"`
-	FieldID   uid.UID  `gorm:"type:uuid;not null;index"`
-	Value     JSONBValue `gorm:"type:jsonb;not null"`
-	Field     Field      `gorm:"foreignKey:FieldID"`
+	ID      uid.UID    `gorm:"type:uuid;primaryKey"`
+	EntryID uid.UID    `gorm:"type:uuid;not null;index"`
+	FieldID uid.UID    `gorm:"type:uuid;not null;index"`
+	Value   JSONBValue `gorm:"type:jsonb;not null"`
+	Field   Field      `gorm:"foreignKey:FieldID"`
 }
 
 func (EntryValue) TableName() string {
@@ -76,20 +76,20 @@ func (EntryValue) TableName() string {
 
 // Entry 内容条目
 type Entry struct {
-	ID            uid.UID    `gorm:"type:uuid;primaryKey"`
-	ContentSchemaID uid.UID `gorm:"column:schema_id;type:uuid;not null;index"`
-	SiteID        uid.UID    `gorm:"type:uuid;not null;index"`
-	Locale        string       `gorm:"size:20;not null;default:'zh-CN'"`
-	Status        string       `gorm:"type:entry_status;not null;default:'draft'"`
-	Version       int          `gorm:"not null;default:1"`
-	SortWeight    int          `gorm:"not null;default:0"`
-	SeoTitle      *string      `gorm:"column:seo_title;size:255"`
-	SeoDescription *string     `gorm:"column:seo_description;type:text"`
-	PublishedTime *time.Time   `gorm:"column:published_time;type:timestamptz"`
-	CreatedTime   time.Time    `gorm:"column:created_time;autoCreateTime"`
-	UpdatedTime   time.Time    `gorm:"column:updated_time;autoUpdateTime"`
-	DeletedTime   *time.Time   `gorm:"column:deleted_time;type:timestamptz"`
-	Values        []EntryValue `gorm:"foreignKey:EntryID"`
+	ID              uid.UID      `gorm:"type:uuid;primaryKey"`
+	ContentSchemaID uid.UID      `gorm:"column:schema_id;type:uuid;not null;index"`
+	SiteID          uid.UID      `gorm:"type:uuid;not null;index"`
+	Locale          string       `gorm:"size:20;not null;default:'zh-CN'"`
+	Status          string       `gorm:"type:entry_status;not null;default:'draft'"`
+	Version         int          `gorm:"not null;default:1"`
+	SortWeight      int          `gorm:"not null;default:0"`
+	SeoTitle        *string      `gorm:"column:seo_title;size:255"`
+	SeoDescription  *string      `gorm:"column:seo_description;type:text"`
+	PublishedTime   *time.Time   `gorm:"column:published_time;type:timestamptz"`
+	CreatedTime     time.Time    `gorm:"column:created_time;autoCreateTime"`
+	UpdatedTime     time.Time    `gorm:"column:updated_time;autoUpdateTime"`
+	DeletedTime     *time.Time   `gorm:"column:deleted_time;type:timestamptz"`
+	Values          []EntryValue `gorm:"foreignKey:EntryID"`
 }
 
 func (Entry) TableName() string {

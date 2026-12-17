@@ -154,7 +154,7 @@ func (p *OSSProvider) Stat(ctx context.Context, key string) (*ObjectInfo, error)
 
 func (p *OSSProvider) List(ctx context.Context, prefix string, limit int, marker string) ([]ObjectInfo, string, error) {
 	req := &oss.ListObjectsRequest{
-		Bucket:   oss.Ptr(p.bucket),
+		Bucket:    oss.Ptr(p.bucket),
 		MaxKeys:   int32(limit),
 		Prefix:    oss.Ptr(p.fullKey(prefix)),
 		Delimiter: nil,
@@ -177,10 +177,10 @@ func (p *OSSProvider) List(ctx context.Context, prefix string, limit int, marker
 			relKey = relKey[len(p.pathPrefix)+1:]
 		}
 		items = append(items, ObjectInfo{
-			Key:    relKey,
-			Size:   obj.Size,
-			ETag:   derefString(obj.ETag),
-			URL:    p.publicURL(relKey),
+			Key:  relKey,
+			Size: obj.Size,
+			ETag: derefString(obj.ETag),
+			URL:  p.publicURL(relKey),
 			CreatedAt: func() time.Time {
 				if obj.LastModified != nil {
 					return *obj.LastModified

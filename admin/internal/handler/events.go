@@ -18,7 +18,7 @@ type eventBus struct {
 
 type WebhookEvent struct {
 	Event       string      `json:"event"`
-	SiteID      uid.UID   `json:"site_id"`
+	SiteID      uid.UID     `json:"site_id"`
 	CreatedTime time.Time   `json:"created_time"`
 	Data        interface{} `json:"data"`
 	Previous    interface{} `json:"previous,omitempty"`

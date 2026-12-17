@@ -12,8 +12,8 @@ import (
 
 	"github.com/rs/zerolog/log"
 
-	"github.com/contful/contful/openapi/internal/repository"
 	"github.com/contful/contful-enterprise/shared/uid"
+	"github.com/contful/contful/openapi/internal/repository"
 )
 
 // ErrContentSchemaNotFound 内容模型不存在
@@ -43,12 +43,12 @@ func NewEntryService(entryRepo *repository.EntryRepository, csRepo *repository.C
 
 // EntryItem 对外输出的条目结构（扁平化字段值）
 type EntryItem struct {
-	ID             uid.UID              `json:"id"`
-	Locale         string                 `json:"locale"`
-	Version        int                    `json:"version"`
-	PublishedTime  interface{}            `json:"published_time"`
-	UpdatedTime    interface{}            `json:"updated_time"`
-	Fields         map[string]interface{} `json:"fields"`
+	ID            uid.UID                `json:"id"`
+	Locale        string                 `json:"locale"`
+	Version       int                    `json:"version"`
+	PublishedTime interface{}            `json:"published_time"`
+	UpdatedTime   interface{}            `json:"updated_time"`
+	Fields        map[string]interface{} `json:"fields"`
 }
 
 // ResolvedRef relation 字段展开后的引用摘要（OpenAPI 专用，Q4 决策的 (a) 分支）。
@@ -57,9 +57,9 @@ type EntryItem struct {
 // （外部消费者要拼 URL、做路由），title 兜底为空串（生产环境不该渲染出 "Untitled"）。
 type ResolvedRef struct {
 	ID         uid.UID `json:"id"`
-	SchemaSlug string    `json:"schema_slug"`
-	Title      string    `json:"title"`
-	Slug       string    `json:"slug"`
+	SchemaSlug string  `json:"schema_slug"`
+	Title      string  `json:"title"`
+	Slug       string  `json:"slug"`
 }
 
 // EntryListResponse 条目列表响应

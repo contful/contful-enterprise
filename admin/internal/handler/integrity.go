@@ -5,12 +5,12 @@ package handler
 import (
 	"context"
 
+	"github.com/contful/contful-enterprise/shared/uid"
 	"github.com/contful/contful/admin/internal/config"
 	"github.com/contful/contful/admin/internal/middleware"
 	"github.com/contful/contful/admin/internal/repository"
 	"github.com/contful/contful/admin/internal/service"
 	"github.com/gin-gonic/gin"
-	"github.com/contful/contful-enterprise/shared/uid"
 )
 
 // IntegrityHandler 验签处理器

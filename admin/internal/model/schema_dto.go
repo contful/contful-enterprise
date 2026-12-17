@@ -12,13 +12,13 @@ import (
 
 // ContentSchemaCreate 创建内容模型请求
 type ContentSchemaCreate struct {
-	Name                 string          `json:"name" binding:"required,min=1,max=200"`
-	Slug                 string          `json:"slug" binding:"required,min=1,max=100"`
-	Description          string          `json:"description"`
-	Kind                 ContentSchemaKind `json:"kind" binding:"required,oneof=collection single"`
-	VersioningEnabled    bool            `json:"versioning_enabled"`
-	DraftAutosaveInterval *int           `json:"draft_autosave_interval"`
-	SortOrder            int             `json:"sort_order"`
+	Name                  string            `json:"name" binding:"required,min=1,max=200"`
+	Slug                  string            `json:"slug" binding:"required,min=1,max=100"`
+	Description           string            `json:"description"`
+	Kind                  ContentSchemaKind `json:"kind" binding:"required,oneof=collection single"`
+	VersioningEnabled     bool              `json:"versioning_enabled"`
+	DraftAutosaveInterval *int              `json:"draft_autosave_interval"`
+	SortOrder             int               `json:"sort_order"`
 }
 
 // ContentSchemaUpdate 更新内容模型请求
@@ -40,46 +40,46 @@ type ContentSchemaUpdate struct {
 
 // ContentSchemaResponse 内容模型响应
 type ContentSchemaResponse struct {
-	ID                   uid.UID             `json:"id"`
-	SiteID               uid.UID             `json:"site_id"`
-	Name                 string                `json:"name"`
-	Slug                 string                `json:"slug"`
-	Description          string                `json:"description"`
-	Kind                 ContentSchemaKind       `json:"kind"`
-	VersioningEnabled    bool                  `json:"versioning_enabled"`
-	DraftAutosaveInterval *int                 `json:"draft_autosave_interval"`
-	IsActive             bool                  `json:"is_active"`
-	SortOrder            int                   `json:"sort_order"`
-	CreatedBy            *uid.UID            `json:"created_by"`
-	CreatedTime            time.Time             `json:"created_time"`
-	UpdatedTime            time.Time             `json:"updated_time"`
-	Fields               []FieldResponse       `json:"fields,omitempty"`
+	ID                    uid.UID           `json:"id"`
+	SiteID                uid.UID           `json:"site_id"`
+	Name                  string            `json:"name"`
+	Slug                  string            `json:"slug"`
+	Description           string            `json:"description"`
+	Kind                  ContentSchemaKind `json:"kind"`
+	VersioningEnabled     bool              `json:"versioning_enabled"`
+	DraftAutosaveInterval *int              `json:"draft_autosave_interval"`
+	IsActive              bool              `json:"is_active"`
+	SortOrder             int               `json:"sort_order"`
+	CreatedBy             *uid.UID          `json:"created_by"`
+	CreatedTime           time.Time         `json:"created_time"`
+	UpdatedTime           time.Time         `json:"updated_time"`
+	Fields                []FieldResponse   `json:"fields,omitempty"`
 }
 
 // ContentSchemaListResponse 内容模型列表响应
 type ContentSchemaListResponse struct {
-	Items      []ContentSchemaResponse `json:"items"`
-	Total      int64                 `json:"total"`
-	Page       int                   `json:"page"`
-	PageSize   int                   `json:"page_size"`
+	Items    []ContentSchemaResponse `json:"items"`
+	Total    int64                   `json:"total"`
+	Page     int                     `json:"page"`
+	PageSize int                     `json:"page_size"`
 }
 
 // ToResponse 转换为响应
 func (ct *ContentSchema) ToResponse() ContentSchemaResponse {
 	resp := ContentSchemaResponse{
-		ID:                   ct.ID,
-		SiteID:               ct.SiteID,
-		Name:                 ct.Name,
-		Slug:                 ct.Slug,
-		Description:          ct.Description,
-		Kind:                 ct.Kind,
-		VersioningEnabled:    ct.VersioningEnabled,
+		ID:                    ct.ID,
+		SiteID:                ct.SiteID,
+		Name:                  ct.Name,
+		Slug:                  ct.Slug,
+		Description:           ct.Description,
+		Kind:                  ct.Kind,
+		VersioningEnabled:     ct.VersioningEnabled,
 		DraftAutosaveInterval: ct.DraftAutosaveInterval,
-		IsActive:             ct.IsActive,
-		SortOrder:            ct.SortOrder,
-		CreatedBy:            ct.CreatedBy,
-		CreatedTime:            ct.CreatedTime,
-		UpdatedTime:            ct.UpdatedTime,
+		IsActive:              ct.IsActive,
+		SortOrder:             ct.SortOrder,
+		CreatedBy:             ct.CreatedBy,
+		CreatedTime:           ct.CreatedTime,
+		UpdatedTime:           ct.UpdatedTime,
 	}
 
 	// 转换字段
@@ -97,16 +97,16 @@ func (ct *ContentSchema) ToResponse() ContentSchemaResponse {
 
 // FieldCreate 创建字段请求
 type FieldCreate struct {
-	Name               string   `json:"name" binding:"required,min=1,max=100"`
-	Label              string   `json:"label" binding:"required,min=1,max=200"`
-	Description        string   `json:"description"`
-	FieldType          string   `json:"field_type" binding:"required,oneof=text rich_text number boolean date datetime email url json enum relation media"`
-	Config             JSONB    `json:"config"`
-	Validation         JSONB    `json:"validation"`
-	Display            JSONB    `json:"display"`
-	DefaultValue       *JSONB   `json:"default_value"`
-	SortOrder          int      `json:"sort_order"`
-	ConditionalDisplay *JSONB   `json:"conditional_display"`
+	Name               string `json:"name" binding:"required,min=1,max=100"`
+	Label              string `json:"label" binding:"required,min=1,max=200"`
+	Description        string `json:"description"`
+	FieldType          string `json:"field_type" binding:"required,oneof=text rich_text number boolean date datetime email url json enum relation media"`
+	Config             JSONB  `json:"config"`
+	Validation         JSONB  `json:"validation"`
+	Display            JSONB  `json:"display"`
+	DefaultValue       *JSONB `json:"default_value"`
+	SortOrder          int    `json:"sort_order"`
+	ConditionalDisplay *JSONB `json:"conditional_display"`
 }
 
 // FieldUpdate 更新字段请求
@@ -134,8 +134,8 @@ type FieldUpdate struct {
 
 // FieldResponse 字段响应
 type FieldResponse struct {
-	ID                 uid.UID              `json:"id"`
-	ContentSchemaID      uid.UID              `json:"schema_id"`
+	ID                 uid.UID                `json:"id"`
+	ContentSchemaID    uid.UID                `json:"schema_id"`
 	Name               string                 `json:"name"`
 	Label              string                 `json:"label"`
 	Description        string                 `json:"description"`
@@ -146,20 +146,20 @@ type FieldResponse struct {
 	DefaultValue       interface{}            `json:"default_value,omitempty"`
 	SortOrder          int                    `json:"sort_order"`
 	ConditionalDisplay interface{}            `json:"conditional_display,omitempty"`
-	CreatedTime          time.Time              `json:"created_time"`
-	UpdatedTime          time.Time              `json:"updated_time"`
+	CreatedTime        time.Time              `json:"created_time"`
+	UpdatedTime        time.Time              `json:"updated_time"`
 }
 
 // ToResponse 转换为响应
 func (f *Field) ToResponse() FieldResponse {
 	resp := FieldResponse{
-		ID:            f.ID,
+		ID:              f.ID,
 		ContentSchemaID: f.ContentSchemaID,
-		Name:          f.Name,
-		Label:         f.Label,
-		Description:   f.Description,
-		FieldType:     f.FieldType,
-		SortOrder:     f.SortOrder,
+		Name:            f.Name,
+		Label:           f.Label,
+		Description:     f.Description,
+		FieldType:       f.FieldType,
+		SortOrder:       f.SortOrder,
 		CreatedTime:     f.CreatedTime,
 		UpdatedTime:     f.UpdatedTime,
 	}

@@ -37,9 +37,9 @@ type Hasher interface {
 
 // CryptoProvider 统一加密服务接口（对称 + 非对称 + 哈希一站式）
 type CryptoProvider interface {
-	Crypter              // 对称加解密（AES-GCM / SM4-GCM）
-	AsymmetricCrypter    // 非对称加解密/签名（RSA / SM2）
-	Hasher               // 哈希/HMAC（SHA-256 / SM3）
+	Crypter           // 对称加解密（AES-GCM / SM4-GCM）
+	AsymmetricCrypter // 非对称加解密/签名（RSA / SM2）
+	Hasher            // 哈希/HMAC（SHA-256 / SM3）
 }
 
 const (

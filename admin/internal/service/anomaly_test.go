@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/contful/contful-enterprise/shared/uid"
 	"github.com/contful/contful/admin/internal/audit"
 	"github.com/contful/contful/admin/internal/model"
 	"github.com/contful/contful/admin/internal/repository"
-	"github.com/contful/contful-enterprise/shared/uid"
 )
 
 // =============================================================================

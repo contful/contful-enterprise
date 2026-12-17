@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/gin-gonic/gin"
 	"github.com/contful/contful-enterprise/shared/uid"
+	"github.com/gin-gonic/gin"
 	"github.com/rs/zerolog/log"
 
 	"github.com/contful/contful/admin/internal/crypto"
@@ -19,12 +19,12 @@ import (
 )
 
 type AuthHandler struct {
-	authService   *service.AuthService
-	asymCrypter   crypto.AsymmetricCrypter // 非对称加密器（RSA 或 SM2）
-	asymPubKey    string                   // 公钥 PEM（RSA 或 SM2）
-	asymPrivKey   string                   // 私钥 PEM（RSA 或 SM2）
-	cryptoMode    string                   // 加密模式（rsa 或 sm）
-	sm2PubKeyHex  string                   // SM2 原始公钥 hex（仅 SM2 模式，供前端 sm-crypto 使用）
+	authService  *service.AuthService
+	asymCrypter  crypto.AsymmetricCrypter // 非对称加密器（RSA 或 SM2）
+	asymPubKey   string                   // 公钥 PEM（RSA 或 SM2）
+	asymPrivKey  string                   // 私钥 PEM（RSA 或 SM2）
+	cryptoMode   string                   // 加密模式（rsa 或 sm）
+	sm2PubKeyHex string                   // SM2 原始公钥 hex（仅 SM2 模式，供前端 sm-crypto 使用）
 }
 
 // setRefreshTokenCookie 将 refresh_token 写入 HttpOnly Cookie
@@ -186,6 +186,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 
 	c.JSON(http.StatusOK, model.NewSuccessResponse(resp))
 }
+
 // Refresh 刷新 Token
 // POST /admin/v1/auth/refresh
 // 优先从 HttpOnly Cookie 读取 refresh_token（安全），无 Cookie 时从 Authorization Header 兼容旧版

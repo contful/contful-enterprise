@@ -9,9 +9,9 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/contful/contful-enterprise/shared/uid"
 	"github.com/contful/contful/admin/internal/model"
 	"github.com/contful/contful/admin/internal/repository"
-	"github.com/contful/contful-enterprise/shared/uid"
 	"gorm.io/gorm"
 )
 
@@ -26,10 +26,10 @@ type RelationConfig struct {
 // v1.8.0：assetRepo 是 media 字段的资源仓储，写侧校验（validateMediaValue）与
 // used_count 记账（adjustMediaUsedCounts）共用；F11 显式注入，不在 service 内部 new。
 type EntryService struct {
-	entryRepo       *repository.EntryRepository
+	entryRepo         *repository.EntryRepository
 	contentSchemaRepo *repository.SchemaRepository
-	fieldRepo       *repository.FieldRepository
-	assetRepo       *repository.AssetRepository
+	fieldRepo         *repository.FieldRepository
+	assetRepo         *repository.AssetRepository
 }
 
 // NewEntryService 新建服务
@@ -40,10 +40,10 @@ func NewEntryService(
 	assetRepo *repository.AssetRepository,
 ) *EntryService {
 	return &EntryService{
-		entryRepo:       entryRepo,
+		entryRepo:         entryRepo,
 		contentSchemaRepo: contentSchemaRepo,
-		fieldRepo:       fieldRepo,
-		assetRepo:       assetRepo,
+		fieldRepo:         fieldRepo,
+		assetRepo:         assetRepo,
 	}
 }
 
@@ -66,16 +66,16 @@ func (s *EntryService) Create(ctx context.Context, siteID uid.UID, userID *uid.U
 
 	// 创建条目
 	entry := &model.Entry{
-		ID:             uid.New(),
-		ContentSchemaID:  req.ContentSchemaID,
-		SiteID:         siteID,
-		Locale:         locale,
-		Status:         model.EntryStatusDraft,
-		Version:        1,
-		VersionHistory: model.JSONArray{},
-		SortWeight:     req.SortWeight,
-		CreatedBy:      userID,
-		ContentSchema:    contentSchema,
+		ID:                     uid.New(),
+		ContentSchemaID:        req.ContentSchemaID,
+		SiteID:                 siteID,
+		Locale:                 locale,
+		Status:                 model.EntryStatusDraft,
+		Version:                1,
+		VersionHistory:         model.JSONArray{},
+		SortWeight:             req.SortWeight,
+		CreatedBy:              userID,
+		ContentSchema:          contentSchema,
 		ScheduledPublishTime:   req.ScheduledPublishTime,
 		ScheduledUnpublishTime: req.ScheduledUnpublishTime,
 	}
@@ -1103,7 +1103,7 @@ func (s *EntryService) GetOptionsByIDs(ctx context.Context, siteID uid.UID, ids 
 
 // 错误定义
 var (
-	ErrEntryNotFound  = errors.New("entry not found")
+	ErrEntryNotFound   = errors.New("entry not found")
 	ErrEntryReferenced = errors.New("entry is referenced by other entries")
 	// ErrInvalidFieldValue 字段值非法（v1.8.0，handler 映射 400，F8）
 	ErrInvalidFieldValue = errors.New("invalid field value")

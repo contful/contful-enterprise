@@ -13,8 +13,8 @@ import (
 
 // Scanner 定时异常扫描调度器
 type Scanner struct {
-	cron   *cron.Cron
-	db     *gorm.DB
+	cron       *cron.Cron
+	db         *gorm.DB
 	anomalySvc *AnomalyService
 }
 
