@@ -16,17 +16,17 @@ type Registry struct {
 	startTime time.Time
 
 	// HTTP 请求计数
-	httpTotal   atomic.Int64
-	http2xx     atomic.Int64
-	http4xx     atomic.Int64
-	http5xx     atomic.Int64
+	httpTotal atomic.Int64
+	http2xx   atomic.Int64
+	http4xx   atomic.Int64
+	http5xx   atomic.Int64
 
 	// 排期执行
-	scheduleRuns      atomic.Int64
-	schedulePublished atomic.Int64
+	scheduleRuns        atomic.Int64
+	schedulePublished   atomic.Int64
 	scheduleUnpublished atomic.Int64
-	scheduleSkipped   atomic.Int64
-	scheduleErrors    atomic.Int64
+	scheduleSkipped     atomic.Int64
+	scheduleErrors      atomic.Int64
 
 	// 业务
 	contentPublished atomic.Int64

@@ -270,9 +270,12 @@ var openapiMainGuards = []mainRouteGuard{
 	{Method: "POST", Path: "/graphql", WantScope: model.ScopeRead},
 	{Method: "GET", Path: "/graphql", WantScope: model.ScopeRead},
 	{Method: "GET", Path: "/health", WantScope: ""},
-	// 企业版独有：Prometheus 指标端点（与 /health 同属无 scope 门禁的运维端点，
-	// 企业版在 merge 前已存在；社区版门禁表里尚未登记）。
-	{Method: "GET", Path: "/metrics", WantScope: ""},
+	// 注：企业版的 Prometheus 指标端点 GET /metrics 已不在本表 —— v1.9.4 把它
+	// 从主路由搬到了**独立端口**（metrics.NewServer，默认 127.0.0.1:9090），
+	// main.go 里不再有注册语句，因此没有 scope 门禁可言（该端点在独立端口上
+	// 无鉴权，靠 metrics_host 默认 127.0.0.1 保证不对外暴露）。
+	// 回归守卫见 openapi/internal/metrics/server_test.go 的
+	// TestMainRouterHasNoMetricsRoute。
 }
 
 // TestOpenAPIMainRouteScopeGuards 静态断言 openapi/main.go 的路由门禁表（arch §6）。

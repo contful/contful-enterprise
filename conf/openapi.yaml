@@ -20,6 +20,15 @@ server:
   read_timeout: 60
   write_timeout: 60
   shutdown_timeout: 30
+  # ─── Prometheus 指标独立端口（v1.9.4）─────────────────────────────
+  # /metrics 已从主端口（上面 port）移除，改由独立端口提供（只注册 /metrics，
+  # 无鉴权、无安全头）。默认只监听 127.0.0.1 —— 只有同机 / 同 Pod 能抓，
+  # 避免指标端点跟着主端口一起对外暴露。
+  #   metrics_port 为空或 0 → 关闭独立指标端口（/metrics 完全不可用）
+  #   跨主机 / K8s 抓取 → metrics_host 改 "0.0.0.0"，并用 NetworkPolicy
+  #                       或安全组限制 9090 的访问来源（该端点无鉴权）
+  metrics_host: "127.0.0.1"
+  metrics_port: "9090"
 
 # 数据库配置
 database:

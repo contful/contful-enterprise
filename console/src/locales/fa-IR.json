@@ -198,6 +198,70 @@
       "info": "Info",
       "warn": "Warn",
       "error": "Error"
+    },
+    "anomalyTab": "بینش ناهنجاری‌ها",
+    "logsTab": "گزارش عملیات",
+    "anomaly": {
+      "title": "بینش ناهنجاری‌ها",
+      "totalEvents": "رویدادهای ناهنجار",
+      "byType": "بر اساس نوع",
+      "bySeverity": "بر اساس شدت",
+      "lastScan": "آخرین پویش",
+      "manualScan": "پویش دستی",
+      "scanning": "در حال پویش...",
+      "scanSuccess": "پویش کامل شد",
+      "trend": "روند ناهنجاری‌ها",
+      "severity": {
+        "low": "کم",
+        "medium": "متوسط",
+        "high": "زیاد",
+        "critical": "بحرانی"
+      },
+      "type": {
+        "abnormal_login": "ورود غیرعادی",
+        "high_frequency": "کنش پرتکرار",
+        "permission_escalation": "ارتقای دسترسی",
+        "time_series_anomaly": "ناهنجاری سری زمانی",
+        "behavior_deviation": "انحراف رفتار"
+      },
+      "score": "امتیاز ریسک",
+      "description": "توضیح",
+      "detectedTime": "زمان تشخیص",
+      "resolvedTime": "زمان رفع",
+      "baselineValue": "مقدار پایه",
+      "actualValue": "مقدار واقعی",
+      "noAnomalies": "ناهنجاری‌ای یافت نشد"
+    },
+    "advancedFilter": {
+      "keyword": "جستجوی کلیدواژه",
+      "keywordPlaceholder": "جستجوی کنش، جزئیات، IP...",
+      "combinator": "ترکیب منطقی",
+      "and": "و",
+      "or": "یا",
+      "timePreset": "بازه زمانی",
+      "preset1h": "۱ ساعت",
+      "preset24h": "۲۴ ساعت",
+      "preset7d": "۷ روز"
+    },
+    "queryTemplate": {
+      "title": "قالب‌های جستجو",
+      "placeholder": "انتخاب قالب",
+      "save": "ذخیره به عنوان قالب",
+      "saveTitle": "ذخیره قالب جستجو",
+      "templateName": "نام قالب",
+      "namePlaceholder": "نام قالب را وارد کنید",
+      "deleteConfirm": "این قالب حذف شود؟",
+      "saveSuccess": "قالب ذخیره شد",
+      "deleteSuccess": "قالب حذف شد",
+      "applySuccess": "قالب اعمال شد"
+    },
+    "export": {
+      "title": "خروجی گزارش‌ها",
+      "format": "قالب خروجی",
+      "fields": "انتخاب فیلدها",
+      "exportBtn": "خروجی",
+      "success": "خروجی با موفقیت انجام شد",
+      "failed": "خروجی ناموفق بود"
     }
   },
   "dashboard": {

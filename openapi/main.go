@@ -108,8 +108,10 @@ func main() {
 		}))
 	})
 
-	// Prometheus metrics（企业版）
-	r.GET("/metrics", metricsHandler.Metrics)
+	// Prometheus metrics（企业版）：v1.9.4 起**不再注册在主路由上**。
+	// 主端口是对外提供服务的端口，而 /metrics 没有任何鉴权 —— 挂在这里等于
+	// 把运行时/DB 池/业务计数对外公开。现在由独立端口的独立 http.Server 提供，
+	// 见本函数末尾的 metrics.NewServer(...)。
 
 	// API 路由组
 	api := r.Group("/api/v1")
@@ -272,12 +274,32 @@ func main() {
 	api.GET("/graphql", middleware.RequireScope(model.ScopeRead), graphql.GraphQLHandler(gqlBuilder))
 
 	// 启动服务
+	addr := ":" + cfg.Server.Port
 	srv := &http.Server{
-		Addr:         ":" + cfg.Server.Port,
+		Addr:         addr,
 		Handler:      r,
 		ReadTimeout:  15 * time.Second,
 		WriteTimeout: 15 * time.Second,
 		IdleTimeout:  60 * time.Second,
+	}
+
+	// ─── 独立 Prometheus 指标端口（v1.9.4）────────────────────────────
+	// /metrics 已从主路由移除，改由独立的 http.Server 提供：只注册 /metrics，
+	// 不挂任何业务中间件（无鉴权 / 无安全头 / 无限流），默认仅监听 127.0.0.1。
+	metricsSrv, metricsEnabled := metrics.NewServer(cfg.Server.MetricsHost, cfg.Server.MetricsPort, metricsHandler)
+	if metricsEnabled {
+		// 指标端口与主服务端口冲突 → 只告警不 fatal：主服务照常启动，
+		// 指标端口随后会 bind 失败并记 error（见下面的 goroutine）
+		if metrics.Conflicts(metricsSrv.Addr, addr) {
+			logger.Warn().
+				Str("metrics_addr", metricsSrv.Addr).
+				Str("main_addr", addr).
+				Msg("metrics port conflicts with main server port; /metrics will be unavailable")
+		}
+	} else {
+		logger.Info().
+			Str("metrics_port", cfg.Server.MetricsPort).
+			Msg("metrics server disabled (server.metrics_port is empty or 0); /metrics is not exposed")
 	}
 
 	// Graceful shutdown
@@ -288,16 +310,38 @@ func main() {
 		}
 	}()
 
+	// 指标服务：启动失败**不影响主服务**（它只是辅助端点，且主服务才是对外服务）。
+	// 最常见的失败原因是端口被占：admin 与 openapi 默认都用 9090，同机部署会互抢，
+	// 或 Prometheus 自己就占着 9090 —— 日志里直接给出「改 server.metrics_port」的提示。
+	if metricsSrv != nil {
+		go func() {
+			logger.Info().Str("addr", metricsSrv.Addr).Msg("metrics server listening")
+			if err := metricsSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				logger.Error().Err(err).Str("addr", metricsSrv.Addr).
+					Msg("metrics server failed to start; continuing without /metrics " +
+						"(port may be in use by the sibling service or another process; set server.metrics_port to change it)")
+			}
+		}()
+	}
+
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
 
 	logger.Info().Msg("shutting down server...")
-	ctx, cancel = context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
+	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer shutdownCancel()
 
-	if err := srv.Shutdown(ctx); err != nil {
+	if err := srv.Shutdown(shutdownCtx); err != nil {
 		logger.Fatal().Err(err).Msg("server forced to shutdown")
+	}
+	// 指标服务与主服务共用 shutdownCtx：主服务已耗尽预算时这里立刻超时，
+	// 则 Close() 兜底（只读端点，强关无副作用）
+	if metricsSrv != nil {
+		if err := metricsSrv.Shutdown(shutdownCtx); err != nil {
+			_ = metricsSrv.Close()
+			logger.Warn().Err(err).Str("addr", metricsSrv.Addr).Msg("metrics server forced to close")
+		}
 	}
 	logger.Info().Msg("server exited")
 }

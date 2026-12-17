@@ -198,6 +198,70 @@
       "info": "Info",
       "warn": "Warn",
       "error": "Error"
+    },
+    "anomalyTab": "Анализ аномалий",
+    "logsTab": "Журнал операций",
+    "anomaly": {
+      "title": "Анализ аномалий",
+      "totalEvents": "Аномальные события",
+      "byType": "По типу",
+      "bySeverity": "По важности",
+      "lastScan": "Последняя проверка",
+      "manualScan": "Ручная проверка",
+      "scanning": "Проверка...",
+      "scanSuccess": "Проверка завершена",
+      "trend": "Тренд аномалий",
+      "severity": {
+        "low": "Низкая",
+        "medium": "Средняя",
+        "high": "Высокая",
+        "critical": "Критическая"
+      },
+      "type": {
+        "abnormal_login": "Аномальный вход",
+        "high_frequency": "Высокая частота",
+        "permission_escalation": "Повышение привилегий",
+        "time_series_anomaly": "Аномалия временного ряда",
+        "behavior_deviation": "Отклонение поведения"
+      },
+      "score": "Оценка риска",
+      "description": "Описание",
+      "detectedTime": "Время обнаружения",
+      "resolvedTime": "Время устранения",
+      "baselineValue": "Базовое значение",
+      "actualValue": "Фактическое значение",
+      "noAnomalies": "Аномалий не обнаружено"
+    },
+    "advancedFilter": {
+      "keyword": "Поиск по ключевым словам",
+      "keywordPlaceholder": "Поиск действий, деталей, IP...",
+      "combinator": "Логическая связка",
+      "and": "И",
+      "or": "ИЛИ",
+      "timePreset": "Диапазон времени",
+      "preset1h": "1 час",
+      "preset24h": "24 часа",
+      "preset7d": "7 дней"
+    },
+    "queryTemplate": {
+      "title": "Шаблоны запросов",
+      "placeholder": "Выбрать шаблон",
+      "save": "Сохранить как шаблон",
+      "saveTitle": "Сохранить шаблон запроса",
+      "templateName": "Название шаблона",
+      "namePlaceholder": "Введите название шаблона",
+      "deleteConfirm": "Удалить этот шаблон?",
+      "saveSuccess": "Шаблон сохранён",
+      "deleteSuccess": "Шаблон удалён",
+      "applySuccess": "Шаблон применён"
+    },
+    "export": {
+      "title": "Экспорт журналов",
+      "format": "Формат экспорта",
+      "fields": "Выбрать поля",
+      "exportBtn": "Экспортировать",
+      "success": "Экспорт выполнен",
+      "failed": "Ошибка экспорта"
     }
   },
   "dashboard": {

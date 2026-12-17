@@ -5,6 +5,129 @@
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]（计划作为 v1.9.4 发布）
+
+> 两件事：**把 Prometheus `/metrics` 从主端口搬到独立端口**（安全），
+> **补齐 7 个非中文 locale 缺失的 52 个 i18n key**（一致性）。
+> 两者都**无新功能、零 DDL、零表结构 / 枚举变更**，不影响任何业务接口。
+
+### ⚠️ 行为变化（升级前必读）
+
+1. **`GET /metrics` 不再挂在主端口上**（Admin API `:9080` / Open API `:8080`）。
+   需要的监控要改抓独立端口 —— **默认 `127.0.0.1:9090`**。
+   - 主端口上的 `/metrics` 直接变 **404**（不再存在，不是改鉴权）。
+   - 独立端口**只**注册 `/metrics`（无鉴权、无安全头、无审计、无限流 —— 纯指标文本）。
+   - 两个服务如果跑在同一台机器 / 同一网络命名空间，**`9090` 会撞端口**：
+     给其中一个配不同的 `metrics_port`（下面是"启动失败也不影响主服务"）。
+2. **默认只监听回环地址 `127.0.0.1`**（不是 `0.0.0.0`）。
+   - 取舍：用户诉求是「不要对外暴露」→ 安全默认优先。
+     绑 `127.0.0.1` 时只有**同机 / 同 Pod** 的 Prometheus 抓得到；
+     跨主机 / 跨 Pod 抓取**必须**显式配 `metrics_host: "0.0.0.0"`。
+   - 放开后请用 K8s NetworkPolicy / 安全组把 `9090` 的来源限制到抓取方 ——
+     该端点**没有鉴权**。
+   - 也就是说：**K8s 里 Prometheus 在别的 Pod 时，升级后指标会抓不到**，
+     需要加一行 `metrics_host: "0.0.0.0"`（这是安全的默认值的**已知代价**，
+     不是 bug）。
+3. **`metrics_port` 为空或 `0` = 关闭**。此时 `/metrics` 在任何端口都不可用
+   （因为主端口那一条也已经删了），启动日志会打
+   `metrics server disabled (...) ; /metrics is not exposed`。
+4. **指标端口启动失败不影响主服务**：端口被占用等情况只打 `error` 日志
+   （`metrics server failed to start; continuing without /metrics (port may be in use by the
+   sibling service or another process; set server.metrics_port to change it)`），
+   主服务照常提供服务。反过来，若 `metrics_port` 与主 `server.port` 相同，
+   启动时打一条 `warn`（`metrics port conflicts with main server port`），
+   同样是**不 fatal** —— 主服务优先。
+
+### Security
+
+- `/metrics` 从主路由移除（`admin/main.go`、`openapi/main.go` 不再有
+  `r.GET("/metrics", metricsHandler.Metrics)`）。原先它挂在**对外**端口且**无鉴权**，
+  等于把运行时 / DB 连接池 / 排期与业务计数对外公开。
+- 指标改由**独立 `http.Server`** 提供（`metrics.NewServer(host, port, handler)`），
+  handler 是 `http.ServeMux` 只注册 `GET|HEAD /metrics`；方法不是 GET/HEAD → 405，
+  其它路径 → 404。**不挂**任何业务中间件（不需要 auth / security headers / 审计）。
+- 默认绑定 `127.0.0.1:9090`（见行为变化 2）。
+- 优雅关闭：主 `srv.Shutdown(shutdownCtx)` 之后**同一个 `shutdownCtx`** 下
+  再 `metricsSrv.Shutdown(shutdownCtx)`；主服务已耗尽预算时回落 `Close()` 兜底
+  （只读端点，强关无副作用）。
+
+### Added
+
+- 新配置项（`admin` 与 `openapi` 的 `server` 段，v1.9.4）：
+
+  | 配置项 | 环境变量 | 默认值 | 语义 |
+  | --- | --- | --- | --- |
+  | `server.metrics_host` | `METRICS_HOST` | `127.0.0.1` | 空 → 回退 `127.0.0.1`；`0.0.0.0` → 监听所有网卡（需自行限来源） |
+  | `server.metrics_port` | `METRICS_PORT` | `9090` | `""` 或 `"0"` → **关闭**独立指标端口；其它值 → 该端口提供 `/metrics` |
+
+  `conf/console.yaml`、`conf/openapi.yaml`、`.env.example`、`docker/docker-compose.yaml`
+  均补了示例与注释（compose 里的端口映射是**注释状态**：默认不 publish 9090）。
+- `admin/internal/metrics/server.go`、`openapi/internal/metrics/server.go`：
+  - `DefaultHost` / `DefaultPort` 常量、`Disabled(port)`、`Addr(host, port)`、
+    `PortOf(addr)`、`Conflicts(metricsAddr, mainAddr)`、`NewMux(handler)`、
+    `NewServer(host, port, handler) (*http.Server, bool)`。
+  - `Conflicts` 只比**端口**不比 host（同机同端口必然 bind 失败；主服务写 `:9080`
+    与指标写 `127.0.0.1:9090` 的 host 形态本来就不同）。
+- `admin/internal/config`、`openapi/internal/config`：`ServerConfig.MetricsHost` /
+  `MetricsPort` + 默认值（`setDefaults`）+ `PostLoad` 只兜底 **host**，
+  `metrics_port` **刻意不兜底**（否则用户的「关闭」会被兜底成「开启」）+ 环境变量映射。
+  默认常量放在 config 包导出（`DefaultMetricsHost` / `DefaultMetricsPort`），
+  由 metrics 包的 `TestDefaultsMatchConfig` 交叉断言两侧一致。
+- 重构：`metrics.Handler` 新增纯函数 `Render() string`（只读 Registry + DB 池快照，
+  不依赖 gin），gin 处理器 `Metrics(c)` 与独立端口的 `http.ServeMux` **共用**它 ——
+  两个入口不会各写一份渲染逻辑。
+
+### Fixed
+
+- **i18n：7 个非中文 locale 补齐 52 个 key**（`es-ES` / `fa-IR` / `fr-FR` /
+  `ja-JP` / `ko-KR` / `pt-BR` / `ru-RU`）。缺的是企业版审计增强相关的 key：
+  `audit.anomaly.*`（25 个）、`audit.queryTemplate.*`（10 个）、
+  `audit.advancedFilter.*`（9 个）、`audit.export.*`（6 个）、
+  `audit.anomalyTab`、`audit.logsTab`。
+  - 改前：`zh-CN` / `en-US` = 1073 key，其余 7 个 = 1021（缺 52）；
+    改后：**9 个 locale 全部 1073 key**，`node scripts/check-i18n.mjs` 输出
+    `✅ 全部 locale key 集合一致`。
+  - **翻译**：不是拿 en-US 值凑数 —— 52 个 key 七个语言都给了实际译文
+    （按各语言既有风格，`fa-IR` 用波斯数字 `۱ ساعت` / `۲۴ ساعت` / `۷ روز`）。
+    既有 key 的**值一个都没改**（脚本对每个 locale 做了「旧值必须原样保留」断言），
+    `zh-CN` / `en-US` 的 key 集合与内容**完全未改**（1073 基准不动）。
+  - 结构对齐：以 `en-US.audit` 的 key 顺序为准重建这 7 个 locale 的 `audit` 子树，
+    嵌套层级一一对应；7 个文件改动**只有新增**（无重排、无删除）。
+
+### Tests
+
+- `admin/internal/metrics/server_test.go`、`openapi/internal/metrics/server_test.go`：
+  `Disabled` / `Addr` / `NewServer`（关闭时返回 nil）/ `NewMux`（`GET /metrics` 200 + 文本、
+  `HEAD` 无 body、`POST` 405、其它路径 404、handler 为 nil 时 503 不 panic）/
+  `PortOf` / `Conflicts` / 默认值与 config 交叉断言 /
+  **`TestMainRouterHasNoMetricsRoute`（源码断言：`main.go` 里没有**任何形式**的 /metrics
+  路由注册 —— 正则 `\.(GET|POST|PUT|DELETE|PATCH|Any)\(\s*"/metrics"` 与
+  `\.Handle\(\s*"\w+"\s*,\s*"/metrics"`，换个接收者 / 换个方法 / 多打空格都绕不过去，
+  且有 `metrics.NewServer(` 与 `metricsSrv.Shutdown(`）** /
+  `TestMetricsRouteRegisterReCatchesVariants`（守上面这条正则本身：6 种绕过写法必须命中，
+  `mux.HandleFunc("/metrics"`、`/health`、注释等 4 类反例不得误报）/
+  gin 处理器回归。
+- `admin/internal/config/metrics_config_test.go`、`openapi/internal/config/metrics_config_test.go`：
+  默认值、`PostLoad` 只兜底 host、`METRICS_PORT`/`METRICS_HOST` 环境变量映射、
+  `Load()` 四种情形（未配置 → 9090 / 显式端口 / `""` 关闭 / `0` 关闭，
+  即**默认值不会把「关闭」兜成「开启」**）、仓库里 `conf/*.yaml` 示例本身可解析且默认安全。
+- 命令：`go build ./... && go vet ./... && go test ./...`（admin / openapi 两个模块）全绿；
+  `cd console && npx vue-tsc --noEmit` 与 `node scripts/check-i18n.mjs` 通过。
+
+### Migration
+
+1. **零 DDL**，无中间步骤，直接替换二进制 / 镜像。
+2. **监控方必须跟着改**：
+   - `prometheus.yml` 的 targets 从 `9080` / `8080` 改成 `9090`
+     （同机抓取无需其它改动）。
+   - Prometheus 与 Contful **不在同一台机器 / 同一个 Pod** 时，加
+     `server.metrics_host: "0.0.0.0"`（或 `METRICS_HOST=0.0.0.0`）+ 放开端口映射 +
+     网络策略限来源。
+   - admin 与 openapi 同机部署时，二者默认都用 `9090` → **改其中一个**的
+     `metrics_port`（例：openapi 用 `9091`）。
+   - 不需要监控的部署：`metrics_port: "0"`（或 `METRICS_PORT=0`）即可，日志会提示已关闭。
+3. 详见 `doc/prometheus-monitoring.md`（已同步更新：架构图、scrape 配置、curl 示例）。
+
 ## [1.9.3] - 2026-12-18
 
 > 本版本是 **v1.9.2 Known Issues 里那条「`draft_autosave_interval` 清空不可表达」的收口**

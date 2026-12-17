@@ -58,6 +58,7 @@ services:
       # 可选配置
       # - CONTFUL_MODE=api  # 仅启动 API，不启动 nginx
       # - LOG_LEVEL=debug
+      # - METRICS_PORT=0   # 0 = 关闭独立指标端口（/metrics 完全不可用）
       - CONTFUL_AUTO_INIT=${CONTFUL_AUTO_INIT:-true}
       - CRYPTO_MODE=${CRYPTO_MODE:-rsa}
     # 密钥对已内置于镜像（/app/conf/keys/），自动生成
@@ -80,6 +81,13 @@ services:
       - "80:80"
       - "443:443"
       - "9080:9080"
+      # Prometheus 指标独立端口（v1.9.4）：/metrics 已不挂在 9080 上，
+      # 容器内默认只监听 127.0.0.1:9090（不对外暴露）。
+      # 若 Prometheus 跑在别的容器 / 主机，需同时：
+      #   1) 设 METRICS_HOST=0.0.0.0（或 conf/console.yaml 的 server.metrics_host）
+      #   2) 放开下面的端口映射
+      # ⚠️ /metrics 无鉴权，放开后请用网络策略 / 安全组限制来源
+      # - "9090:9090"
 
   # ---------------------------------------------------------------------------
   # Open API 服务（无状态，可水平扩展）
@@ -101,6 +109,7 @@ services:
       # 可选配置
       # - CONTFUL_SERVER_PORT=8080
       # - LOG_LEVEL=debug
+      # - METRICS_PORT=0   # 0 = 关闭独立指标端口（/metrics 完全不可用）
     # 配置文件模式（取消注释可覆盖环境变量）
     # volumes:
     #   - ../conf/openapi.yaml:/app/conf/config.yml:ro
@@ -116,4 +125,8 @@ services:
     restart: unless-stopped
     ports:
       - "8080:8080"
+      # Prometheus 指标独立端口（v1.9.4）：同 console，容器内默认只监听
+      # 127.0.0.1:9090。放开需设 METRICS_HOST=0.0.0.0；
+      # 注意与 console 的宿主端口错开（例如 "9091:9090"）
+      # - "9091:9090"
 

@@ -324,6 +324,17 @@ docker build -f docker/Dockerfile.openapi -t ghcr.io/contful/openapi:postgresql-
 | Console | 3000 | Vue 管理后台（开发模式） / 80（Docker） |
 | Admin API | 9080 | 管理后台 API |
 | Open API | 8080 | 内容 API（REST + GraphQL，**当前只读**），可水平扩展 |
+| Prometheus 指标 | 9090（默认 `127.0.0.1`） | Admin API / Open API 的 `GET /metrics` 独立端口；**不对外暴露**，跨机抓取需设 `server.metrics_host: 0.0.0.0`（该端点无鉴权，请限来源）；`metrics_port: "0"` 可关闭 |
+
+> **v1.9.4 起 `/metrics` 不在主端口上**（9080 / 8080 上访问会 404），改由上面的独立端口提供。
+> 细节与 Prometheus/Grafana 配置见 [`doc/prometheus-monitoring.md`](doc/prometheus-monitoring.md)。
+
+### Prometheus 监控（企业版）
+
+- 指标端点：`GET http://127.0.0.1:9090/metrics`（独立端口，默认仅本机可访问）
+- 配置项：`server.metrics_host`（默认 `127.0.0.1`）/ `server.metrics_port`（默认 `9090`，`"0"` 关闭）
+  或环境变量 `METRICS_HOST` / `METRICS_PORT`
+- 只注册 `/metrics`，不挂鉴权与安全头中间件；指标端口启动失败不影响主服务
 
 ## 站点默认配置
 
