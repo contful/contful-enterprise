@@ -23,18 +23,6 @@ type Config struct {
 	RateLimit RateLimitConfig `mapstructure:"rate_limit"`
 }
 
-// 独立指标端口的默认绑定（v1.9.4）。
-//
-// 与 internal/metrics 包的 DefaultHost / DefaultPort 必须一致 —— 由
-// openapi/internal/metrics/server_test.go 的 TestDefaultsMatchConfig 交叉断言，
-// 改一处而忘记另一处会让测试立刻失败。
-const (
-	// DefaultMetricsHost 默认只监听回环地址：/metrics 无鉴权，默认不对外暴露。
-	DefaultMetricsHost = "127.0.0.1"
-	// DefaultMetricsPort 默认指标端口。
-	DefaultMetricsPort = "9090"
-)
-
 // ServerConfig 服务配置
 type ServerConfig struct {
 	Port            string `mapstructure:"port"`
@@ -42,23 +30,6 @@ type ServerConfig struct {
 	ReadTimeout     int    `mapstructure:"read_timeout"`
 	WriteTimeout    int    `mapstructure:"write_timeout"`
 	ShutdownTimeout int    `mapstructure:"shutdown_timeout"`
-
-	// MetricsHost / MetricsPort：Prometheus `GET /metrics` 的**独立**监听地址（v1.9.4）。
-	//
-	// v1.9.4 起 `/metrics` 不再挂在主路由上 —— 主端口是对外提供服务的端口，而
-	// `/metrics` 没有任何鉴权，挂在主端口等于把运行时/DB/业务计数对外公开。
-	// 现在指标由**独立的 http.Server** 单独提供（只注册 `/metrics`，不挂鉴权、
-	// 安全头、审计等业务中间件）。
-	//
-	// 语义：
-	//   - MetricsPort = "9090"（默认）等非空且非 "0" 的值 → 在该端口提供 /metrics
-	//   - MetricsPort = "" 或 "0" → **关闭**独立指标端口；此时 /metrics 在任何端口
-	//     都不可用（主端口也已在 v1.9.4 移除该路由），启动日志会提示
-	//   - MetricsHost = "" → 回退 127.0.0.1（默认：只有同机/同 Pod 能抓，不对外暴露）
-	//   - MetricsHost = "0.0.0.0" → 监听所有网卡，供跨主机 / K8s 抓取；
-	//     因端点无鉴权，必须自行用 NetworkPolicy / 安全组限制来源
-	MetricsHost string `mapstructure:"metrics_host"`
-	MetricsPort string `mapstructure:"metrics_port"`
 }
 
 // DatabaseConfig 数据库配置
@@ -213,13 +184,6 @@ func (c *Config) PostLoad() {
 		c.Server.ShutdownTimeout = 30
 	}
 
-	// 指标监听 host：空值兜底为 127.0.0.1（不对外暴露）。
-	// metrics_port **不做**兜底：""/"0" 是「刻意关闭独立指标端口」，兜底会把
-	// 用户的「关闭」变成「开启」；默认值只由 setDefaults 提供。
-	if c.Server.MetricsHost == "" {
-		c.Server.MetricsHost = DefaultMetricsHost
-	}
-
 	// 数据库默认值
 	if c.Database.Type == "" {
 		c.Database.Type = "postgres"
@@ -313,11 +277,6 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("server.write_timeout", 60)
 	v.SetDefault("server.shutdown_timeout", 30)
 
-	// 独立指标端口（v1.9.4）：默认 127.0.0.1:9090 —— 只监听回环地址，
-	// 避免 /metrics（无鉴权）跟着主端口一起对外暴露
-	v.SetDefault("server.metrics_host", DefaultMetricsHost)
-	v.SetDefault("server.metrics_port", DefaultMetricsPort)
-
 	// 数据库
 	v.SetDefault("database.type", "postgres")
 	v.SetDefault("database.ssl_mode", "disable")
@@ -360,8 +319,6 @@ func readEnvOverrides(v *viper.Viper) {
 		"REDIS_PASSWORD":        "redis.password",
 		"REDIS_DB":              "redis.db",
 		"SERVER_PORT":           "server.port",
-		"METRICS_PORT":          "server.metrics_port",
-		"METRICS_HOST":          "server.metrics_host",
 		"SECRET":                "security.secret",
 		"SECRET_ALGORITHM":      "security.algorithm",
 		"STORAGE_DRIVER":        "storage.driver",

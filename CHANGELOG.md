@@ -7,75 +7,48 @@
 
 ## [Unreleased]（计划作为 v1.9.4 发布）
 
-> 两件事：**把 Prometheus `/metrics` 从主端口搬到独立端口**（安全），
-> **补齐 7 个非中文 locale 缺失的 52 个 i18n key**（一致性）。
-> 两者都**无新功能、零 DDL、零表结构 / 枚举变更**，不影响任何业务接口。
+> 两件事：**补齐 7 个非中文 locale 缺失的 52 个 i18n key**（一致性）；
+> **Open API 不再暴露 `/metrics`**（收敛对外暴露面）。
+> Admin API 的 `/metrics` 保持不变 —— 仍在主端口 `:9080` 上。
+> **无新功能、零 DDL、零表结构 / 枚举变更**。
 
 ### ⚠️ 行为变化（升级前必读）
 
-1. **`GET /metrics` 不再挂在主端口上**（Admin API `:9080` / Open API `:8080`）。
-   需要的监控要改抓独立端口 —— **默认 `127.0.0.1:9090`**。
-   - 主端口上的 `/metrics` 直接变 **404**（不再存在，不是改鉴权）。
-   - 独立端口**只**注册 `/metrics`（无鉴权、无安全头、无审计、无限流 —— 纯指标文本）。
-   - 两个服务如果跑在同一台机器 / 同一网络命名空间，**`9090` 会撞端口**：
-     给其中一个配不同的 `metrics_port`（下面是"启动失败也不影响主服务"）。
-2. **默认只监听回环地址 `127.0.0.1`**（不是 `0.0.0.0`）。
-   - 取舍：用户诉求是「不要对外暴露」→ 安全默认优先。
-     绑 `127.0.0.1` 时只有**同机 / 同 Pod** 的 Prometheus 抓得到；
-     跨主机 / 跨 Pod 抓取**必须**显式配 `metrics_host: "0.0.0.0"`。
-   - 放开后请用 K8s NetworkPolicy / 安全组把 `9090` 的来源限制到抓取方 ——
-     该端点**没有鉴权**。
-   - 也就是说：**K8s 里 Prometheus 在别的 Pod 时，升级后指标会抓不到**，
-     需要加一行 `metrics_host: "0.0.0.0"`（这是安全的默认值的**已知代价**，
-     不是 bug）。
-3. **`metrics_port` 为空或 `0` = 关闭**。此时 `/metrics` 在任何端口都不可用
-   （因为主端口那一条也已经删了），启动日志会打
-   `metrics server disabled (...) ; /metrics is not exposed`。
-4. **指标端口启动失败不影响主服务**：端口被占用等情况只打 `error` 日志
-   （`metrics server failed to start; continuing without /metrics (port may be in use by the
-   sibling service or another process; set server.metrics_port to change it)`），
-   主服务照常提供服务。反过来，若 `metrics_port` 与主 `server.port` 相同，
-   启动时打一条 `warn`（`metrics port conflicts with main server port`），
-   同样是**不 fatal** —— 主服务优先。
+1. **Open API（:8080）不再提供 `GET /metrics`**：路由 `r.GET("/metrics", …)` 与
+   HTTP 指标中间件 `metrics.Middleware()` 一并移除，`openapi/internal/metrics/`
+   整个包删除。访问 `http://<openapi>:8080/metrics` 得到 **404**。
+   - 随之消失的是 **Open API 进程的实例级指标**（`contful_uptime_seconds`、
+     `contful_http_requests_*`、`contful_db_pool_*`）—— 企业版指标端点**只在
+     Admin API（:9080）**，Open API 侧不再采集也不再导出。
+   - 原先抓 openapi 的 `prometheus.yml` job（例：`contful-openapi`，
+     targets `localhost:8080` / `openapi-2:8080` …）请**删掉**：openapi 侧已无指标，
+     保留该 job 只会一直 `DOWN`。
+   - 运维监控口径变为「只看 admin 一个目标」：`GET http://<admin>:9080/metrics`。
 
-### Security
+### 设计决定：指标只由 Admin API 提供，`/metrics` 挂在 admin 主端口
 
-- `/metrics` 从主路由移除（`admin/main.go`、`openapi/main.go` 不再有
-  `r.GET("/metrics", metricsHandler.Metrics)`）。原先它挂在**对外**端口且**无鉴权**，
-  等于把运行时 / DB 连接池 / 排期与业务计数对外公开。
-- 指标改由**独立 `http.Server`** 提供（`metrics.NewServer(host, port, handler)`），
-  handler 是 `http.ServeMux` 只注册 `GET|HEAD /metrics`；方法不是 GET/HEAD → 405，
-  其它路径 → 404。**不挂**任何业务中间件（不需要 auth / security headers / 审计）。
-- 默认绑定 `127.0.0.1:9090`（见行为变化 2）。
-- 优雅关闭：主 `srv.Shutdown(shutdownCtx)` 之后**同一个 `shutdownCtx`** 下
-  再 `metricsSrv.Shutdown(shutdownCtx)`；主服务已耗尽预算时回落 `Close()` 兜底
-  （只读端点，强关无副作用）。
+- **Open API 是对外内容服务端口**：把它自己的运行时 / DB 池 / QPS 挂在对外端口上、
+  且无鉴权，暴露面不划算 —— Open API 因此**完全退出**指标业务（连中间件一起删，
+  不留「只计数不导出」的纯开销）。
+- **Admin API 一般不对公网开放**，`/metrics` 挂在它的主端口 `:9080` 上风险可控
+  （仍建议：admin 端口只在内网 / 反向代理后暴露；若确实要对外，网关屏蔽 `/metrics`）。
+- 开发过程中**一度**试过「`/metrics` 搬到独立指标端口」（`server.metrics_port`，
+  默认 `127.0.0.1:9090`，配套 `metrics.NewServer`/`NewMux`/新配置项/新环境变量）。
+  **该方案已整体回退**：admin 与 openapi 端口本就不同、搬过去既没有解决冲突，
+  还要多一组配置项、多一个端口与一整套「抓不到指标」的排障路径。
+  最终形态：**无新增端口、无新增配置项、无新增环境变量、无新增依赖**，
+  admin 的抓取地址与 v1.9.3-ent 完全一致（`localhost:9080`）。
 
-### Added
+### Changed（内部重构，输出行为不变）
 
-- 新配置项（`admin` 与 `openapi` 的 `server` 段，v1.9.4）：
-
-  | 配置项 | 环境变量 | 默认值 | 语义 |
-  | --- | --- | --- | --- |
-  | `server.metrics_host` | `METRICS_HOST` | `127.0.0.1` | 空 → 回退 `127.0.0.1`；`0.0.0.0` → 监听所有网卡（需自行限来源） |
-  | `server.metrics_port` | `METRICS_PORT` | `9090` | `""` 或 `"0"` → **关闭**独立指标端口；其它值 → 该端口提供 `/metrics` |
-
-  `conf/console.yaml`、`conf/openapi.yaml`、`.env.example`、`docker/docker-compose.yaml`
-  均补了示例与注释（compose 里的端口映射是**注释状态**：默认不 publish 9090）。
-- `admin/internal/metrics/server.go`、`openapi/internal/metrics/server.go`：
-  - `DefaultHost` / `DefaultPort` 常量、`Disabled(port)`、`Addr(host, port)`、
-    `PortOf(addr)`、`Conflicts(metricsAddr, mainAddr)`、`NewMux(handler)`、
-    `NewServer(host, port, handler) (*http.Server, bool)`。
-  - `Conflicts` 只比**端口**不比 host（同机同端口必然 bind 失败；主服务写 `:9080`
-    与指标写 `127.0.0.1:9090` 的 host 形态本来就不同）。
-- `admin/internal/config`、`openapi/internal/config`：`ServerConfig.MetricsHost` /
-  `MetricsPort` + 默认值（`setDefaults`）+ `PostLoad` 只兜底 **host**，
-  `metrics_port` **刻意不兜底**（否则用户的「关闭」会被兜底成「开启」）+ 环境变量映射。
-  默认常量放在 config 包导出（`DefaultMetricsHost` / `DefaultMetricsPort`），
-  由 metrics 包的 `TestDefaultsMatchConfig` 交叉断言两侧一致。
-- 重构：`metrics.Handler` 新增纯函数 `Render() string`（只读 Registry + DB 池快照，
-  不依赖 gin），gin 处理器 `Metrics(c)` 与独立端口的 `http.ServeMux` **共用**它 ——
-  两个入口不会各写一份渲染逻辑。
+- `admin/internal/metrics/handler.go`：`Handler` 新增纯函数 `Render() string`，
+  把 Prometheus 文本的渲染逻辑从 gin 处理器里抽出来（只读 Registry + DB 池快照，
+  不依赖 gin），gin 处理器 `Metrics(c)` 变成它的薄封装（`c.String(200, h.Render())`）。
+  输出内容与 Content-Type 逻辑与 v1.9.3 **一致**，只是更易单测。
+- `openapi/internal/metrics/`（`handler.go` + `metrics.go`）**整包删除**，
+  `openapi/main.go` 移除 `metrics` import、`metrics.NewHandler(db)`、
+  `r.Use(metrics.Middleware())` 与 `r.GET("/metrics", …)`；`go.mod` 无变化
+  （metrics 包只依赖 gin / gorm，两者仍被其他包使用）。
 
 ### Fixed
 
@@ -96,37 +69,41 @@
 
 ### Tests
 
-- `admin/internal/metrics/server_test.go`、`openapi/internal/metrics/server_test.go`：
-  `Disabled` / `Addr` / `NewServer`（关闭时返回 nil）/ `NewMux`（`GET /metrics` 200 + 文本、
-  `HEAD` 无 body、`POST` 405、其它路径 404、handler 为 nil 时 503 不 panic）/
-  `PortOf` / `Conflicts` / 默认值与 config 交叉断言 /
-  **`TestMainRouterHasNoMetricsRoute`（源码断言：`main.go` 里没有**任何形式**的 /metrics
-  路由注册 —— 正则 `\.(GET|POST|PUT|DELETE|PATCH|Any)\(\s*"/metrics"` 与
-  `\.Handle\(\s*"\w+"\s*,\s*"/metrics"`，换个接收者 / 换个方法 / 多打空格都绕不过去，
-  且有 `metrics.NewServer(` 与 `metricsSrv.Shutdown(`）** /
-  `TestMetricsRouteRegisterReCatchesVariants`（守上面这条正则本身：6 种绕过写法必须命中，
-  `mux.HandleFunc("/metrics"`、`/health`、注释等 4 类反例不得误报）/
-  gin 处理器回归。
-- `admin/internal/config/metrics_config_test.go`、`openapi/internal/config/metrics_config_test.go`：
-  默认值、`PostLoad` 只兜底 host、`METRICS_PORT`/`METRICS_HOST` 环境变量映射、
-  `Load()` 四种情形（未配置 → 9090 / 显式端口 / `""` 关闭 / `0` 关闭，
-  即**默认值不会把「关闭」兜成「开启」**）、仓库里 `conf/*.yaml` 示例本身可解析且默认安全。
-- 命令：`go build ./... && go vet ./... && go test ./...`（admin / openapi 两个模块）全绿；
-  `cd console && npx vue-tsc --noEmit` 与 `node scripts/check-i18n.mjs` 通过。
+- `admin/internal/metrics/handler_test.go`（**新增**，与 openapi 的
+  `TestOpenAPIMainHasNoMetricsRoute` 对称地守「有」）：
+  - 行为：`GET /metrics`（经 `gin.New()` + `Middleware()` + `NewHandler(nil).Metrics`）
+    → 200、`Content-Type: text/plain; version=0.0.4`、12 个指标族各有 `# TYPE` 行与样本行；
+    `db == nil` 时不输出 `contful_db_pool_*`；`POST/PUT/DELETE/PATCH /metrics` → 404；
+    `Accept` 变体只影响 Content-Type、不影响响应内容；
+    `Middleware()` 确实在记数（请求前后 `httpTotal` / `http2xx` 差值 = 1）。
+  - 源码守卫：`admin/main.go` 必须有且只有一处
+    `r.GET("/metrics", metricsHandler.Metrics)`（正则容忍空白差异），
+    必须有 `metrics.Middleware()` 与 `metrics.NewHandler(`；
+    且**不得**再出现已回退的独立端口方案（`metrics.NewServer` / `metrics.NewMux` /
+    `metricsSrv` / `metrics_host` / `metrics_port` / `MetricsHost` / `MetricsPort`）。
+- `openapi/internal/middleware/scope_test.go`：从路由门禁守卫表 `openapiMainGuards`
+  里**移除** `GET /metrics` 条目（openapi 主路由已无此路由；该表是双向断言 ——
+  正向要求表内每条路由都存在，反向要求 main.go 每条路由都在表内登记，
+  删路由不删条目会立刻判红）；并新增 `TestOpenAPIMainHasNoMetricsRoute`
+  守这条约定：源码里出现任何形式的 `/metrics` 注册（任意接收者 / 任意方法 /
+  `Handle(...)` 写法）或 `metrics.Middleware()` 即判红。
+- 删除（被测对象已不存在）：`openapi/internal/metrics/`（`handler.go`、`metrics.go`
+  及 v1.9.4 开发中新增的 `server.go` / `server_test.go` / `server_runtime_test.go`）、
+  `openapi/internal/config/metrics_config_test.go`、`admin/internal/metrics/server.go`
+  与对应测试、`admin/internal/config/metrics_config_test.go`。
+- 命令：`go build ./... && go vet ./... && go test ./... -count=1`（admin / openapi
+  两个模块）全绿；`cd console && npx vue-tsc --noEmit`、`node scripts/check-i18n.mjs --strict`、
+  `node scripts/check-blocked-logic.mjs`、`node scripts/check-scope-logic.mjs` 均通过。
 
 ### Migration
 
-1. **零 DDL**，无中间步骤，直接替换二进制 / 镜像。
-2. **监控方必须跟着改**：
-   - `prometheus.yml` 的 targets 从 `9080` / `8080` 改成 `9090`
-     （同机抓取无需其它改动）。
-   - Prometheus 与 Contful **不在同一台机器 / 同一个 Pod** 时，加
-     `server.metrics_host: "0.0.0.0"`（或 `METRICS_HOST=0.0.0.0`）+ 放开端口映射 +
-     网络策略限来源。
-   - admin 与 openapi 同机部署时，二者默认都用 `9090` → **改其中一个**的
-     `metrics_port`（例：openapi 用 `9091`）。
-   - 不需要监控的部署：`metrics_port: "0"`（或 `METRICS_PORT=0`）即可，日志会提示已关闭。
-3. 详见 `doc/prometheus-monitoring.md`（已同步更新：架构图、scrape 配置、curl 示例）。
+1. **零 DDL**、零配置项变更、零新增端口 —— 直接替换二进制 / 镜像即可。
+2. **Admin API 抓取配置无需改动**：`GET http://<admin>:9080/metrics` 与 v1.9.3-ent 一致。
+3. **监控侧要删一个 job**：`prometheus.yml` 里抓 Open API 的 job（如 `contful-openapi`，
+   targets `localhost:8080` / `openapi-*.yaml:8080`）请删除；不删会一直 `DOWN`
+   （openapi 的 `/metrics` 现在返回 404）。
+4. `/metrics` **无鉴权**：admin 的 `9080` 请只在内网 / 反向代理后暴露；
+   若确实要对外，请在网关屏蔽 `/metrics`。详见 `doc/prometheus-monitoring.md`。
 
 ## [1.9.3] - 2026-12-18
 
