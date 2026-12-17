@@ -198,6 +198,70 @@
       "info": "Info",
       "warn": "Warn",
       "error": "Error"
+    },
+    "anomalyTab": "Perspectiva de anomalías",
+    "logsTab": "Registro de operaciones",
+    "anomaly": {
+      "title": "Perspectiva de anomalías",
+      "totalEvents": "Eventos anómalos",
+      "byType": "Por tipo",
+      "bySeverity": "Por gravedad",
+      "lastScan": "Último escaneo",
+      "manualScan": "Escaneo manual",
+      "scanning": "Escaneando...",
+      "scanSuccess": "Escaneo completado",
+      "trend": "Tendencia de anomalías",
+      "severity": {
+        "low": "Baja",
+        "medium": "Media",
+        "high": "Alta",
+        "critical": "Crítica"
+      },
+      "type": {
+        "abnormal_login": "Inicio de sesión anómalo",
+        "high_frequency": "Alta frecuencia",
+        "permission_escalation": "Escalada de privilegios",
+        "time_series_anomaly": "Anomalía de serie temporal",
+        "behavior_deviation": "Desviación de comportamiento"
+      },
+      "score": "Puntuación de riesgo",
+      "description": "Descripción",
+      "detectedTime": "Hora de detección",
+      "resolvedTime": "Hora de resolución",
+      "baselineValue": "Valor de referencia",
+      "actualValue": "Valor real",
+      "noAnomalies": "No se detectaron anomalías"
+    },
+    "advancedFilter": {
+      "keyword": "Búsqueda por palabra clave",
+      "keywordPlaceholder": "Buscar acciones, detalles, IP...",
+      "combinator": "Combinador lógico",
+      "and": "Y",
+      "or": "O",
+      "timePreset": "Rango de tiempo",
+      "preset1h": "1 hora",
+      "preset24h": "24 horas",
+      "preset7d": "7 días"
+    },
+    "queryTemplate": {
+      "title": "Plantillas de consulta",
+      "placeholder": "Seleccionar plantilla",
+      "save": "Guardar como plantilla",
+      "saveTitle": "Guardar plantilla",
+      "templateName": "Nombre de la plantilla",
+      "namePlaceholder": "Introducir nombre de la plantilla",
+      "deleteConfirm": "¿Eliminar esta plantilla?",
+      "saveSuccess": "Plantilla guardada",
+      "deleteSuccess": "Plantilla eliminada",
+      "applySuccess": "Plantilla aplicada"
+    },
+    "export": {
+      "title": "Exportar registros",
+      "format": "Formato de exportación",
+      "fields": "Seleccionar campos",
+      "exportBtn": "Exportar",
+      "success": "Exportación correcta",
+      "failed": "Error de exportación"
     }
   },
   "dashboard": {

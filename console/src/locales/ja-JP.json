@@ -198,6 +198,70 @@
       "info": "Info",
       "warn": "Warn",
       "error": "Error"
+    },
+    "anomalyTab": "異常インサイト",
+    "logsTab": "操作ログ",
+    "anomaly": {
+      "title": "異常インサイト",
+      "totalEvents": "異常イベント",
+      "byType": "種類別",
+      "bySeverity": "深刻度別",
+      "lastScan": "前回のスキャン",
+      "manualScan": "手動スキャン",
+      "scanning": "スキャン中...",
+      "scanSuccess": "スキャン完了",
+      "trend": "異常トレンド",
+      "severity": {
+        "low": "低",
+        "medium": "中",
+        "high": "高",
+        "critical": "重大"
+      },
+      "type": {
+        "abnormal_login": "異常ログイン",
+        "high_frequency": "高頻度操作",
+        "permission_escalation": "権限昇格",
+        "time_series_anomaly": "時系列異常",
+        "behavior_deviation": "行動逸脱"
+      },
+      "score": "リスクスコア",
+      "description": "説明",
+      "detectedTime": "検出時刻",
+      "resolvedTime": "解決時刻",
+      "baselineValue": "ベースライン値",
+      "actualValue": "実測値",
+      "noAnomalies": "異常イベントはありません"
+    },
+    "advancedFilter": {
+      "keyword": "キーワード検索",
+      "keywordPlaceholder": "操作、詳細、IP を検索...",
+      "combinator": "論理演算子",
+      "and": "AND",
+      "or": "OR",
+      "timePreset": "時間範囲",
+      "preset1h": "1時間",
+      "preset24h": "24時間",
+      "preset7d": "7日間"
+    },
+    "queryTemplate": {
+      "title": "クエリテンプレート",
+      "placeholder": "テンプレートを選択",
+      "save": "テンプレートとして保存",
+      "saveTitle": "クエリテンプレートを保存",
+      "templateName": "テンプレート名",
+      "namePlaceholder": "テンプレート名を入力",
+      "deleteConfirm": "このテンプレートを削除しますか？",
+      "saveSuccess": "テンプレートを保存しました",
+      "deleteSuccess": "テンプレートを削除しました",
+      "applySuccess": "テンプレートを適用しました"
+    },
+    "export": {
+      "title": "ログのエクスポート",
+      "format": "エクスポート形式",
+      "fields": "フィールドを選択",
+      "exportBtn": "エクスポート",
+      "success": "エクスポート成功",
+      "failed": "エクスポート失敗"
     }
   },
   "dashboard": {

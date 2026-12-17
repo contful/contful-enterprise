@@ -198,6 +198,70 @@
       "info": "Info",
       "warn": "Warn",
       "error": "Error"
+    },
+    "anomalyTab": "Insights de anomalias",
+    "logsTab": "Logs de operações",
+    "anomaly": {
+      "title": "Insights de anomalias",
+      "totalEvents": "Eventos anômalos",
+      "byType": "Por tipo",
+      "bySeverity": "Por severidade",
+      "lastScan": "Última verificação",
+      "manualScan": "Verificação manual",
+      "scanning": "Verificando...",
+      "scanSuccess": "Verificação concluída",
+      "trend": "Tendência de anomalias",
+      "severity": {
+        "low": "Baixa",
+        "medium": "Média",
+        "high": "Alta",
+        "critical": "Crítica"
+      },
+      "type": {
+        "abnormal_login": "Login anômalo",
+        "high_frequency": "Alta frequência",
+        "permission_escalation": "Escalada de privilégios",
+        "time_series_anomaly": "Anomalia de série temporal",
+        "behavior_deviation": "Desvio de comportamento"
+      },
+      "score": "Pontuação de risco",
+      "description": "Descrição",
+      "detectedTime": "Hora da detecção",
+      "resolvedTime": "Hora da resolução",
+      "baselineValue": "Valor de referência",
+      "actualValue": "Valor real",
+      "noAnomalies": "Nenhuma anomalia detectada"
+    },
+    "advancedFilter": {
+      "keyword": "Busca por palavra-chave",
+      "keywordPlaceholder": "Buscar ações, detalhes, IP...",
+      "combinator": "Combinador lógico",
+      "and": "E",
+      "or": "OU",
+      "timePreset": "Intervalo de tempo",
+      "preset1h": "1 hora",
+      "preset24h": "24 horas",
+      "preset7d": "7 dias"
+    },
+    "queryTemplate": {
+      "title": "Modelos de consulta",
+      "placeholder": "Selecionar modelo",
+      "save": "Salvar como modelo",
+      "saveTitle": "Salvar modelo",
+      "templateName": "Nome do modelo",
+      "namePlaceholder": "Digite o nome do modelo",
+      "deleteConfirm": "Excluir este modelo?",
+      "saveSuccess": "Modelo salvo",
+      "deleteSuccess": "Modelo excluído",
+      "applySuccess": "Modelo aplicado"
+    },
+    "export": {
+      "title": "Exportar logs",
+      "format": "Formato de exportação",
+      "fields": "Selecionar campos",
+      "exportBtn": "Exportar",
+      "success": "Exportação concluída",
+      "failed": "Falha na exportação"
     }
   },
   "dashboard": {

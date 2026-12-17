@@ -1,30 +1,63 @@
 # Prometheus + Grafana 监控配置指南
 
-> 版本: v1.3.0 | 企业版专属功能
+> 版本: v1.9.4 | 企业版专属功能
 
-Contful 企业版的 Admin API (:9080) 和 Open API (:8080) 均暴露 `GET /metrics` 端点，输出 Prometheus 标准格式，无需认证。
+Contful 企业版的 Admin API 和 Open API 均暴露 `GET /metrics` 端点，输出 Prometheus 标准格式，无需认证。
+
+> ⚠️ **v1.9.4 起 `/metrics` 在独立端口上**（默认 `127.0.0.1:9090`），
+> **不再**挂在主端口（Admin API `:9080` / Open API `:8080`）上。
+> 升级后请把下面 scrape 配置里的 `9080` / `8080` 改成 `9090`。
 
 ---
 
 ## 1. 架构
 
 ```
-┌─────────────┐     scrape /metrics      ┌──────────────┐
+┌─────────────┐  业务流量   ←  :9080 / :8080（主端口，不暴露 /metrics）
+│  Admin API  │
+└──────┬──────┘
+       │ 独立 metrics http.Server
+       │ 127.0.0.1:9090/metrics   （默认仅回环地址，不对外暴露）
+┌──────▼──────┐     scrape /metrics      ┌──────────────┐
 │  Admin API  │◄─────────────────────────│  Prometheus  │
-│   :9080     │                          │   :9090      │
+│ metrics :9090│                         │  :9090 *     │
 └─────────────┘                          └──────┬───────┘
                                                │ query
 ┌─────────────┐     scrape /metrics      ┌──────▼───────┐
 │  Open API   │◄─────────────────────────│   Grafana    │
-│   :8080     │                          │   :3000      │
+│ metrics :9090│                         │   :3000      │
 └─────────────┘                          └──────────────┘
+```
+
+\* Prometheus 自己的 `:9090` 与 Contful 的指标端口默认都是 `9090`，
+**同机部署会撞端口**，请改其中一个（例：`server.metrics_port: "9091"`）。
+
+### 1.1 独立指标端口配置
+
+| 配置项 | 环境变量 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `server.metrics_host` | `METRICS_HOST` | `127.0.0.1` | 默认只监听回环地址（不对外暴露）；跨主机 / K8s 抓取改成 `0.0.0.0` |
+| `server.metrics_port` | `METRICS_PORT` | `9090` | `""` 或 `"0"` = **关闭**独立指标端口（`/metrics` 完全不可用） |
+
+- 独立端口**只**注册 `GET /metrics`（无鉴权、无安全头 —— 纯指标文本；其它路径 404）。
+- 该端点**没有鉴权**：把 `metrics_host` 改成 `0.0.0.0` 后，请用
+  K8s NetworkPolicy / 安全组把 `9090` 的来源限制到抓取方。
+- 指标端口启动失败（端口被占用等）**不影响主服务**，只记 `error` 日志。
+- `metrics_port` 与主 `server.port` 相同 → 启动时打 `warn`，不 fatal。
+
+```yaml
+# conf/console.yaml（openapi.yaml 同名同默认）
+server:
+  port: 9080
+  metrics_host: "127.0.0.1"   # 跨主机抓取改 "0.0.0.0"（并限网络来源）
+  metrics_port: "9090"        # 空或 0 = 关闭
 ```
 
 ---
 
 ## 2. 指标清单
 
-### Admin API (:9080)
+### Admin API (metrics 端口 :9090)
 
 | 类别 | 指标 | 类型 |
 |------|------|------|
@@ -68,7 +101,8 @@ scrape_configs:
     scrape_interval: 30s
     metrics_path: '/metrics'
     static_configs:
-      - targets: ['localhost:9080']
+      # v1.9.4：指标在独立端口（默认 9090），不再是 9080
+      - targets: ['localhost:9090']
         labels:
           service: 'admin'
 
@@ -76,19 +110,26 @@ scrape_configs:
     scrape_interval: 30s
     metrics_path: '/metrics'
     static_configs:
-      - targets: ['localhost:8080', 'openapi-2:8080', 'openapi-3:8080']
+      # v1.9.4：同上；若把 openapi 的 metrics_port 改成了 9091，这里也要跟着改
+      - targets: ['openapi-1:9090', 'openapi-2:9090', 'openapi-3:9090']
         labels:
           service: 'openapi'
 ```
 
-> 💡 OpenAPI 如有多个副本，在 `targets` 中添加所有实例地址。
+> 💡 OpenAPI 如有多个副本，在 `targets` 中添加所有实例地址（每台都跑独立指标端口）。
+>
+> 💡 Prometheus 与 Contful 不在同一台机器 / 同一个 Pod 时：被抓的一侧必须把
+> `server.metrics_host` 设成 `0.0.0.0`（默认 `127.0.0.1` 只有本机能连），
+> 并用 NetworkPolicy / 安全组限制 `9090` 的来源 —— 该端点**没有鉴权**。
 
 ### 3.3 验证
 
 ```bash
-# 手动测试指标端点
-curl http://localhost:9080/metrics
-curl http://localhost:8080/metrics
+# 手动测试指标端点（v1.9.4 起是独立端口 9090，不是主端口）
+curl http://localhost:9090/metrics
+
+# 主端口上已经没有 /metrics 了（应返回 404）
+curl -o /dev/null -w '%{http_code}\n' http://localhost:9080/metrics
 
 # 检查 Prometheus targets
 curl http://localhost:9090/api/v1/targets | grep contful
@@ -187,6 +228,25 @@ groups:
 **Q: /metrics 返回空？**
 
 检查服务是否为企业版（社区版无此端点），确认 `admin/internal/metrics/` 包已编译。
+
+**Q: 主端口 9080/8080 上 /metrics 是 404？（v1.9.4 起正常）**
+
+v1.9.4 把 `/metrics` 搬到了独立端口（默认 `127.0.0.1:9090`），主端口不再暴露 —— 这是修复：
+原先它在对外端口上、且没有鉴权。改抓 `http://<host>:9090/metrics` 即可。
+
+**Q: 9090 连不上 / connection refused？**
+
+1. 默认只监听回环地址。Prometheus 在别的机器 / Pod 时必须设
+   `server.metrics_host: "0.0.0.0"`（或 `METRICS_HOST=0.0.0.0`）。
+2. 容器部署时还要放开端口映射（docker-compose 里是**注释状态**的 `"9090:9090"`）。
+3. 检查是不是被配置关掉了：`server.metrics_port: ""` / `"0"` = 关闭，
+   启动日志会打 `metrics server disabled (...) ; /metrics is not exposed`。
+4. 端口被占用时启动日志会打
+   `metrics server failed to start; continuing without /metrics (port may be in use by the
+   sibling service or another process; set server.metrics_port to change it)`
+   （主服务不受影响）。admin 与 openapi 同机跑时两者默认都是 9090，改其中一个即可。
+5. `metrics_port` 与主 `server.port` 相同 → 启动日志会打
+   `metrics port conflicts with main server port`。
 
 **Q: 指标数据不更新？**
 

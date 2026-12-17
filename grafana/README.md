@@ -20,17 +20,25 @@
 
 ## Prometheus 配置
 
+> ⚠️ **v1.9.4 起 `/metrics` 在独立端口（默认 `127.0.0.1:9090`）**，不再挂在主端口
+> （Admin API `:9080` / Open API `:8080`）上。下面的 targets 已按独立端口写。
+> Prometheus 与 Contful 不在同机 / 同 Pod 时，被抓一方需设
+> `server.metrics_host: "0.0.0.0"`（默认仅回环地址），并用网络策略限制来源
+> —— 该端点没有鉴权。详见 `doc/prometheus-monitoring.md`。
+
 ```yaml
 scrape_configs:
   - job_name: 'contful-admin'
     scrape_interval: 30s
     static_configs:
-      - targets: ['localhost:9080']
+      - targets: ['localhost:9090']
     metrics_path: '/metrics'
 
   - job_name: 'contful-openapi'
     scrape_interval: 30s
     static_configs:
-      - targets: ['localhost:8080']
+      # admin 与 openapi 同机部署时默认都监听 9090 → 需把 openapi 的
+      # server.metrics_port 改成 9091；分机部署则两边都用默认 9090
+      - targets: ['localhost:9091']
     metrics_path: '/metrics'
 ```

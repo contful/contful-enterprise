@@ -198,6 +198,70 @@
       "info": "Info",
       "warn": "Warn",
       "error": "Error"
+    },
+    "anomalyTab": "Analyse des anomalies",
+    "logsTab": "Journal des opérations",
+    "anomaly": {
+      "title": "Analyse des anomalies",
+      "totalEvents": "Événements anormaux",
+      "byType": "Par type",
+      "bySeverity": "Par gravité",
+      "lastScan": "Dernière analyse",
+      "manualScan": "Analyse manuelle",
+      "scanning": "Analyse en cours...",
+      "scanSuccess": "Analyse terminée",
+      "trend": "Tendance des anomalies",
+      "severity": {
+        "low": "Faible",
+        "medium": "Moyenne",
+        "high": "Élevée",
+        "critical": "Critique"
+      },
+      "type": {
+        "abnormal_login": "Connexion anormale",
+        "high_frequency": "Fréquence élevée",
+        "permission_escalation": "Escalade de privilèges",
+        "time_series_anomaly": "Anomalie de série temporelle",
+        "behavior_deviation": "Écart de comportement"
+      },
+      "score": "Score de risque",
+      "description": "Description",
+      "detectedTime": "Heure de détection",
+      "resolvedTime": "Heure de résolution",
+      "baselineValue": "Valeur de référence",
+      "actualValue": "Valeur réelle",
+      "noAnomalies": "Aucune anomalie détectée"
+    },
+    "advancedFilter": {
+      "keyword": "Recherche par mot-clé",
+      "keywordPlaceholder": "Rechercher actions, détails, IP...",
+      "combinator": "Combinaison logique",
+      "and": "ET",
+      "or": "OU",
+      "timePreset": "Plage temporelle",
+      "preset1h": "1 heure",
+      "preset24h": "24 heures",
+      "preset7d": "7 jours"
+    },
+    "queryTemplate": {
+      "title": "Modèles de requête",
+      "placeholder": "Sélectionner un modèle",
+      "save": "Enregistrer comme modèle",
+      "saveTitle": "Enregistrer le modèle",
+      "templateName": "Nom du modèle",
+      "namePlaceholder": "Saisir le nom du modèle",
+      "deleteConfirm": "Supprimer ce modèle ?",
+      "saveSuccess": "Modèle enregistré",
+      "deleteSuccess": "Modèle supprimé",
+      "applySuccess": "Modèle appliqué"
+    },
+    "export": {
+      "title": "Exporter les journaux",
+      "format": "Format d'export",
+      "fields": "Sélectionner les champs",
+      "exportBtn": "Exporter",
+      "success": "Export réussi",
+      "failed": "Échec de l'export"
     }
   },
   "dashboard": {
