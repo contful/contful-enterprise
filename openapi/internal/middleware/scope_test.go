@@ -270,12 +270,10 @@ var openapiMainGuards = []mainRouteGuard{
 	{Method: "POST", Path: "/graphql", WantScope: model.ScopeRead},
 	{Method: "GET", Path: "/graphql", WantScope: model.ScopeRead},
 	{Method: "GET", Path: "/health", WantScope: ""},
-	// 注：企业版的 Prometheus 指标端点 GET /metrics 已不在本表 —— v1.9.4 把它
-	// 从主路由搬到了**独立端口**（metrics.NewServer，默认 127.0.0.1:9090），
-	// main.go 里不再有注册语句，因此没有 scope 门禁可言（该端点在独立端口上
-	// 无鉴权，靠 metrics_host 默认 127.0.0.1 保证不对外暴露）。
-	// 回归守卫见 openapi/internal/metrics/server_test.go 的
-	// TestMainRouterHasNoMetricsRoute。
+	// 注：**没有** `GET /metrics` —— 企业版的 Prometheus 指标只在 Admin API（:9080）
+	// 暴露；Open API（:8080）是对外内容服务端口，不提供任何指标端点，main.go 里
+	// 既没有 `/metrics` 路由也没有 HTTP 指标中间件。
+	// 该约定由下面 TestOpenAPIMainHasNoMetricsRoute 守卫（主路由一旦出现 /metrics 即判红）。
 }
 
 // TestOpenAPIMainRouteScopeGuards 静态断言 openapi/main.go 的路由门禁表（arch §6）。
@@ -345,6 +343,36 @@ func TestOpenAPIMainRouteScopeGuards(t *testing.T) {
 			continue
 		}
 		t.Errorf("openapi/main.go 出现未登记门禁评审的路由 %s（实际 scope=%q）——请在 openapiMainGuards 里登记", key, scope)
+	}
+}
+
+// TestOpenAPIMainHasNoMetricsRoute 守卫「Open API 不暴露 /metrics」这条约定。
+//
+// 企业版只在 Admin API（:9080）提供 Prometheus 指标；Open API 的 8080 是对外内容
+// 服务端口，任何形式的 `/metrics` 注册都不应出现在 openapi/main.go 里
+// （含 r.GET / api.GET / r.Handle / 任意接收者与任意 HTTP 方法）。
+// 上面 TestOpenAPIMainRouteScopeGuards 的反向断言其实已经能兜住「新路由未登记」，
+// 但那里的报错信息指向「请登记门禁评审」—— 与真实意图（不该有这条路由）不符，
+// 所以单独立一条守卫，报错直接说清原因。
+func TestOpenAPIMainHasNoMetricsRoute(t *testing.T) {
+	src := readOpenAPIMain(t)
+
+	// 路由注册的各种写法：<recv>.<Method>("/metrics"…) 与 <recv>.Handle("<method>", "/metrics"…)
+	var patterns = []string{
+		`\.(GET|POST|PUT|DELETE|PATCH|Any|Head|Options)\(\s*"/metrics"`,
+		`\.Handle\(\s*"\w+"\s*,\s*"/metrics"`,
+	}
+	for _, p := range patterns {
+		re := regexp.MustCompile(p)
+		if m := re.FindString(src); m != "" {
+			t.Errorf("openapi/main.go 不应注册 /metrics 路由（命中 %q）—— "+
+				"企业版指标只在 Admin API(:9080) 暴露，Open API 不提供指标端点", m)
+		}
+	}
+
+	// 也不应挂 HTTP 指标中间件（否则计数只增不导，纯开销）。
+	if strings.Contains(src, "metrics.Middleware()") {
+		t.Error("openapi/main.go 不应挂 metrics.Middleware() —— Open API 没有指标导出端点")
 	}
 }
 

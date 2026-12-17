@@ -23,8 +23,8 @@ func NewHandler(db *gorm.DB) *Handler {
 
 // Render 生成 Prometheus 暴露格式的指标文本。
 //
-// 纯函数（只读 Registry 与 DB 池快照），不依赖 gin —— 这样独立指标端口
-// （见 server.go 的 NewMux）与 gin 处理器可以共用同一份渲染逻辑。
+// 纯函数（只读 Registry 与 DB 池快照），不依赖 gin —— 渲染逻辑与传输层解耦，
+// 便于单测直接断言文本内容。gin 处理器 Metrics() 只是它的一层薄封装。
 func (h *Handler) Render() string {
 	var b strings.Builder
 	b.WriteString(global.PrometheusText())
@@ -54,10 +54,9 @@ func (h *Handler) Render() string {
 	return b.String()
 }
 
-// Metrics 是 gin 处理器形式（保留给单元测试 / 反向代理直连场景）。
+// Metrics handles GET /metrics — outputs Prometheus exposition format.
 //
-// 注意：v1.9.4 起主路由**不再注册** `/metrics`（主端口对外，指标端点无鉴权）；
-// 生产流量的 /metrics 由独立端口上的 NewMux 提供（见 server.go）。
+// 由 main.go 的主路由直接注册（只在 admin 主端口 :9080；openapi 不注册 /metrics）。
 func (h *Handler) Metrics(c *gin.Context) {
 	contentType := c.GetHeader("Accept")
 	if strings.Contains(contentType, "text/plain") || contentType == "" {
