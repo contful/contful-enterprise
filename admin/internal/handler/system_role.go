@@ -6,17 +6,17 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/gin-gonic/gin"
-	"github.com/rs/zerolog/log"
 	"github.com/contful/contful-enterprise/shared/uid"
 	"github.com/contful/contful/admin/internal/middleware"
 	"github.com/contful/contful/admin/internal/model"
 	"github.com/contful/contful/admin/internal/service"
+	"github.com/gin-gonic/gin"
+	"github.com/rs/zerolog/log"
 )
 
 // SystemRoleHandler 系统角色 Handler
 type SystemRoleHandler struct {
-	rbacService *service.RBACService
+	rbacService  *service.RBACService
 	auditService *service.AuditService
 }
 

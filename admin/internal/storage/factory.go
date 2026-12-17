@@ -89,13 +89,13 @@ func NewStorage(ctx context.Context, appCfg *config.Config) (StorageProvider, *P
 	case "local", "s3", "oss", "cos", "obs":
 		cfg.BaseURL = appCfg.Storage.BaseURL
 		if driver != "local" {
-			cfg.Bucket =         appCfg.Storage.Oss.Bucket
-			cfg.Endpoint =       appCfg.Storage.Oss.Endpoint
-			cfg.Region =         appCfg.Storage.Oss.Region
-			cfg.PathPrefix =     appCfg.Storage.Oss.PathPrefix
+			cfg.Bucket = appCfg.Storage.Oss.Bucket
+			cfg.Endpoint = appCfg.Storage.Oss.Endpoint
+			cfg.Region = appCfg.Storage.Oss.Region
+			cfg.PathPrefix = appCfg.Storage.Oss.PathPrefix
 			cfg.ForcePathStyle = appCfg.Storage.Oss.ForcePathStyle
-			cfg.AccessKey =      os.Getenv(fmt.Sprintf("STORAGE_%s_ACCESS_KEY", normalizeEnvKey(driver)))
-			cfg.SecretKey =      os.Getenv(fmt.Sprintf("STORAGE_%s_SECRET_KEY", normalizeEnvKey(driver)))
+			cfg.AccessKey = os.Getenv(fmt.Sprintf("STORAGE_%s_ACCESS_KEY", normalizeEnvKey(driver)))
+			cfg.SecretKey = os.Getenv(fmt.Sprintf("STORAGE_%s_SECRET_KEY", normalizeEnvKey(driver)))
 		}
 	default:
 		return nil, nil, fmt.Errorf("未知的存储驱动: %s，可用驱动: local/s3/oss/cos/obs", driver)

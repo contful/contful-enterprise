@@ -20,23 +20,23 @@ const (
 
 // SystemUser 系统用户
 type SystemUser struct {
-	ID            uid.UID   `json:"id" gorm:"primary_key;default:gen_random_uuid()"`
-	Email         string      `json:"email" gorm:"type:varchar(255);unique_index;not null"`
-	PasswordHash  string      `json:"-" gorm:"type:varchar(255);not null"`
-	Nickname      string      `json:"nickname" gorm:"type:varchar(100)"`
-	AvatarURL     string      `json:"avatar_url" gorm:"type:text"`
-	Status        UserStatus  `json:"status" gorm:"type:user_status;not null;default:'active'"`
-	IsSuperAdmin  bool        `json:"is_super_admin" gorm:"not null;default:false"`
-	LastLoginTime *time.Time  `json:"last_login_time" gorm:"type:timestamptz"`
-	LastLoginIP   *string     `json:"last_login_ip" gorm:"type:inet"`
-	MFAEnabled    bool        `json:"mfa_enabled" gorm:"not null;default:false"`
-	TOTPSecret    *string     `json:"-" gorm:"type:varchar(512)"` // AES-256-GCM 加密后存储
-	RecoveryCodes *string     `json:"-" gorm:"type:text"`         // AES-256-GCM 加密后存储（JSON 数组）
-	CreatedTime   time.Time   `json:"created_time" gorm:"type:timestamptz;not null;default:now()"`
-	UpdatedTime   time.Time   `json:"updated_time" gorm:"type:timestamptz;not null;default:now()"`
-	PasswordChangedTime *time.Time `json:"password_changed_time" gorm:"type:timestamptz"` // 密码最后修改时间（用于密码过期检查）
-	DataSignature   string         `json:"-" gorm:"type:varchar(256);not null;default:''"` // 防篡改签名（HMAC-SHA256 hex）
-	DeletedAt   gorm.DeletedAt `json:"deleted_time" gorm:"column:deleted_time;index"` // 软删除时间戳
+	ID                  uid.UID        `json:"id" gorm:"primary_key;default:gen_random_uuid()"`
+	Email               string         `json:"email" gorm:"type:varchar(255);unique_index;not null"`
+	PasswordHash        string         `json:"-" gorm:"type:varchar(255);not null"`
+	Nickname            string         `json:"nickname" gorm:"type:varchar(100)"`
+	AvatarURL           string         `json:"avatar_url" gorm:"type:text"`
+	Status              UserStatus     `json:"status" gorm:"type:user_status;not null;default:'active'"`
+	IsSuperAdmin        bool           `json:"is_super_admin" gorm:"not null;default:false"`
+	LastLoginTime       *time.Time     `json:"last_login_time" gorm:"type:timestamptz"`
+	LastLoginIP         *string        `json:"last_login_ip" gorm:"type:inet"`
+	MFAEnabled          bool           `json:"mfa_enabled" gorm:"not null;default:false"`
+	TOTPSecret          *string        `json:"-" gorm:"type:varchar(512)"` // AES-256-GCM 加密后存储
+	RecoveryCodes       *string        `json:"-" gorm:"type:text"`         // AES-256-GCM 加密后存储（JSON 数组）
+	CreatedTime         time.Time      `json:"created_time" gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedTime         time.Time      `json:"updated_time" gorm:"type:timestamptz;not null;default:now()"`
+	PasswordChangedTime *time.Time     `json:"password_changed_time" gorm:"type:timestamptz"`  // 密码最后修改时间（用于密码过期检查）
+	DataSignature       string         `json:"-" gorm:"type:varchar(256);not null;default:''"` // 防篡改签名（HMAC-SHA256 hex）
+	DeletedAt           gorm.DeletedAt `json:"deleted_time" gorm:"column:deleted_time;index"`  // 软删除时间戳
 }
 
 func (SystemUser) TableName() string {
@@ -45,13 +45,13 @@ func (SystemUser) TableName() string {
 
 // SystemRole 系统角色
 type SystemRole struct {
-	ID          uid.UID `json:"id" gorm:"primary_key;default:gen_random_uuid()"`
-	Name        string    `json:"name" gorm:"type:varchar(100);unique_index;not null"`
-	Description string    `json:"description" gorm:"type:text"`
-	IsSystem    bool      `json:"is_system" gorm:"not null;default:false"`
-	Permissions []string  `json:"permissions" gorm:"type:jsonb;serializer:json"`
-	CreatedTime time.Time     `json:"created_time" gorm:"type:timestamptz;not null;default:now()"`
-	UpdatedTime time.Time     `json:"updated_time" gorm:"type:timestamptz;not null;default:now()"`
+	ID          uid.UID        `json:"id" gorm:"primary_key;default:gen_random_uuid()"`
+	Name        string         `json:"name" gorm:"type:varchar(100);unique_index;not null"`
+	Description string         `json:"description" gorm:"type:text"`
+	IsSystem    bool           `json:"is_system" gorm:"not null;default:false"`
+	Permissions []string       `json:"permissions" gorm:"type:jsonb;serializer:json"`
+	CreatedTime time.Time      `json:"created_time" gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedTime time.Time      `json:"updated_time" gorm:"type:timestamptz;not null;default:now()"`
 	DeletedAt   gorm.DeletedAt `json:"deleted_time" gorm:"column:deleted_time;index"`
 }
 
@@ -61,9 +61,9 @@ func (SystemRole) TableName() string {
 
 // SystemUserRole 系统用户-角色关联（多对多）
 type SystemUserRole struct {
-	ID        uid.UID `json:"id" gorm:"primaryKey;default:gen_random_uuid()"`
-	UserID    uid.UID `json:"user_id" gorm:"not null;uniqueIndex:idx_user_role"`
-	RoleID    uid.UID `json:"role_id" gorm:"not null;uniqueIndex:idx_user_role"`
+	ID          uid.UID   `json:"id" gorm:"primaryKey;default:gen_random_uuid()"`
+	UserID      uid.UID   `json:"user_id" gorm:"not null;uniqueIndex:idx_user_role"`
+	RoleID      uid.UID   `json:"role_id" gorm:"not null;uniqueIndex:idx_user_role"`
 	CreatedTime time.Time `json:"created_time" gorm:"type:timestamptz;not null;default:now()"`
 }
 
@@ -87,13 +87,13 @@ type LoginRequest struct {
 	Email             string `json:"email" binding:"required,email"`
 	Password          string `json:"password"`
 	EncryptedPassword string `json:"encrypted_password"` // RSA 加密后的密码（若提供则优先使用）
-	TokenID           string `json:"token_id"`            // Anti-Replay Token ID
-	RSAToken          string `json:"rsa_token"`           // Anti-Replay Token 值
+	TokenID           string `json:"token_id"`           // Anti-Replay Token ID
+	RSAToken          string `json:"rsa_token"`          // Anti-Replay Token 值
 }
 
 // LoginResponse 登录响应
 type LoginResponse struct {
-	User              *UserResponse `json:"user"`
+	User               *UserResponse `json:"user"`
 	AccessToken        string        `json:"access_token"`
 	RefreshToken       string        `json:"refresh_token"`
 	PasswordExpired    bool          `json:"password_expired,omitempty"`
@@ -115,16 +115,16 @@ type RefreshResponse struct {
 
 // UserResponse 用户响应（脱敏）
 type UserResponse struct {
-	ID                uid.UID  `json:"id"`
-	Email             string     `json:"email"`
-	Nickname          string     `json:"nickname"`
-	AvatarURL         string     `json:"avatar_url,omitempty"`
-	Status            UserStatus `json:"status"`
-	IsSuperAdmin      bool       `json:"is_super_admin"`
-	MFAEnabled        bool       `json:"mfa_enabled"`
-	CreatedTime       time.Time  `json:"created_time"`
+	ID                  uid.UID    `json:"id"`
+	Email               string     `json:"email"`
+	Nickname            string     `json:"nickname"`
+	AvatarURL           string     `json:"avatar_url,omitempty"`
+	Status              UserStatus `json:"status"`
+	IsSuperAdmin        bool       `json:"is_super_admin"`
+	MFAEnabled          bool       `json:"mfa_enabled"`
+	CreatedTime         time.Time  `json:"created_time"`
 	PasswordChangedTime *time.Time `json:"password_changed_time,omitempty"` // 密码最后修改时间
-	DeletedAt         *time.Time `json:"deleted_at,omitempty"`              // 软删除时间（仅在包含已删除记录时返回）
+	DeletedAt           *time.Time `json:"deleted_at,omitempty"`            // 软删除时间（仅在包含已删除记录时返回）
 }
 
 // ============================================
@@ -133,9 +133,9 @@ type UserResponse struct {
 
 // MFASetupResponse MFA 初始化响应（Setup 阶段）
 type MFASetupResponse struct {
-	TOTPSecret  string `json:"totp_secret"`  // Base32 明文 Secret（仅此次返回）
-	OTPAuthURI  string `json:"otpauth_uri"`
-	QRCodeURL   string `json:"qr_code_url"`
+	TOTPSecret string `json:"totp_secret"` // Base32 明文 Secret（仅此次返回）
+	OTPAuthURI string `json:"otpauth_uri"`
+	QRCodeURL  string `json:"qr_code_url"`
 }
 
 // MFAEnableRequest 启用 MFA 请求
@@ -189,23 +189,23 @@ type UserWithSites struct {
 // SiteBasic 站点基本信息
 type SiteBasic struct {
 	ID   uid.UID `json:"id"`
-	Name string    `json:"name"`
-	Slug string    `json:"slug"`
+	Name string  `json:"name"`
+	Slug string  `json:"slug"`
 }
 
 // CreateUserRequest 管理员创建用户请求
 type CreateUserRequest struct {
 	Email        string `json:"email" binding:"required,email"`
-	Password    string `json:"password" binding:"required,min=8"`
-	Nickname    string `json:"nickname"`
-	IsSuperAdmin bool  `json:"is_super_admin"`
+	Password     string `json:"password" binding:"required,min=8"`
+	Nickname     string `json:"nickname"`
+	IsSuperAdmin bool   `json:"is_super_admin"`
 }
 
 // UpdateUserRequest 管理员更新用户请求
 type UpdateUserRequest struct {
-	Nickname      *string     `json:"nickname"`
-	Status        *UserStatus `json:"status"`
-	IsSuperAdmin  *bool       `json:"is_super_admin"`
+	Nickname     *string     `json:"nickname"`
+	Status       *UserStatus `json:"status"`
+	IsSuperAdmin *bool       `json:"is_super_admin"`
 }
 
 // UpdateMeRequest 用户更新自己的资料请求

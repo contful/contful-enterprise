@@ -59,8 +59,8 @@ func (s *SiteService) Create(ctx context.Context, userID uid.UID, req *model.Sit
 		Name:      req.Name,
 		Slug:      req.Slug,
 		SiteURL:   req.SiteURL,
-		Locale:    "zh-CN",  // 默认值
-		Timezone:  "Asia/Shanghai",  // 默认值
+		Locale:    "zh-CN",         // 默认值
+		Timezone:  "Asia/Shanghai", // 默认值
 		IsActive:  true,
 		CreatedBy: &userID,
 	}

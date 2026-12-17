@@ -12,23 +12,23 @@ import (
 
 // EntryCreate 创建条目请求
 type EntryCreate struct {
-	ContentSchemaID  uid.UID              `json:"schema_id" binding:"required"`
-	Locale         string                 `json:"locale" binding:"omitempty,max=20"`
-	Values         map[string]interface{} `json:"values"`
-	SEOTitle       string                 `json:"seo_title" binding:"omitempty,max=255"`
-	SEODescription string                 `json:"seo_description" binding:"omitempty,max=5000"`
-	SEOKeywords    []string               `json:"seo_keywords" binding:"omitempty,max=50,dive,max=100"`
-	SortWeight     int                    `json:"sort_weight"`
-	ScheduledPublishTime   *time.Time `json:"scheduled_publish_time"`
-	ScheduledUnpublishTime *time.Time `json:"scheduled_unpublish_time"`
+	ContentSchemaID        uid.UID                `json:"schema_id" binding:"required"`
+	Locale                 string                 `json:"locale" binding:"omitempty,max=20"`
+	Values                 map[string]interface{} `json:"values"`
+	SEOTitle               string                 `json:"seo_title" binding:"omitempty,max=255"`
+	SEODescription         string                 `json:"seo_description" binding:"omitempty,max=5000"`
+	SEOKeywords            []string               `json:"seo_keywords" binding:"omitempty,max=50,dive,max=100"`
+	SortWeight             int                    `json:"sort_weight"`
+	ScheduledPublishTime   *time.Time             `json:"scheduled_publish_time"`
+	ScheduledUnpublishTime *time.Time             `json:"scheduled_unpublish_time"`
 }
 
 // EntryUpdate 更新条目请求
 type EntryUpdate struct {
-	Locale         *string                `json:"locale" binding:"omitempty,max=20"`
+	Locale *string `json:"locale" binding:"omitempty,max=20"`
 	// Status 非法值由 binding 的 oneof 拦在 handler 层（400），
 	// 避免任意字符串落到 PG 的 entry_status 枚举上变成 500。
-	Status         *EntryStatus           `json:"status" binding:"omitempty,oneof=draft published archived"`
+	Status *EntryStatus `json:"status" binding:"omitempty,oneof=draft published archived"`
 	// Values 字段值的**全量替换**。
 	//
 	// ⚠️ nil 与空 map 是两种不同语义（v1.9.1 ⑤）：
@@ -36,14 +36,14 @@ type EntryUpdate struct {
 	//   - JSON 里 `"values": {}` → 非 nil 的空 map → **清空**该条目的全部字段值。
 	// encoding/json 对 `{}` 会分配一个非 nil 的空 map，所以这一区分天然成立
 	// （entry_dto_test.go::TestEntryUpdateValuesNilVsEmpty 钉住它）。
-	Values         map[string]interface{} `json:"values"`
-	SEOTitle       *string                `json:"seo_title" binding:"omitempty,max=255"`
-	SEODescription *string                `json:"seo_description" binding:"omitempty,max=5000"`
-	SEOKeywords    []string               `json:"seo_keywords" binding:"omitempty,max=50,dive,max=100"`
-	SortWeight     *int                   `json:"sort_weight"`
-	ChangeSummary  string                 `json:"change_summary" binding:"omitempty,max=500"`
-	ScheduledPublishTime   *time.Time `json:"scheduled_publish_time"`
-	ScheduledUnpublishTime *time.Time `json:"scheduled_unpublish_time"`
+	Values                 map[string]interface{} `json:"values"`
+	SEOTitle               *string                `json:"seo_title" binding:"omitempty,max=255"`
+	SEODescription         *string                `json:"seo_description" binding:"omitempty,max=5000"`
+	SEOKeywords            []string               `json:"seo_keywords" binding:"omitempty,max=50,dive,max=100"`
+	SortWeight             *int                   `json:"sort_weight"`
+	ChangeSummary          string                 `json:"change_summary" binding:"omitempty,max=500"`
+	ScheduledPublishTime   *time.Time             `json:"scheduled_publish_time"`
+	ScheduledUnpublishTime *time.Time             `json:"scheduled_unpublish_time"`
 }
 
 // EntryPublish 发布条目请求
@@ -53,47 +53,47 @@ type EntryPublish struct {
 
 // EntryResponse 条目响应
 type EntryResponse struct {
-	ID             uid.UID                `json:"id"`
-	ContentSchemaID  uid.UID                `json:"schema_id"`
-	SiteID         uid.UID                `json:"site_id"`
-	Locale         string                   `json:"locale"`
-	Status         EntryStatus              `json:"status"`
-	Version        int                      `json:"version"`
-	VersionHistory []EntryVersionInfo       `json:"version_history,omitempty"`
-	PublishedTime  *time.Time               `json:"published_time,omitempty"`
-	PublishedBy    *uid.UID               `json:"published_by,omitempty"`
-	ScheduledPublishTime   *time.Time `json:"scheduled_publish_time,omitempty"`
-	ScheduledUnpublishTime *time.Time `json:"scheduled_unpublish_time,omitempty"`
-	Relations      []map[string]interface{} `json:"relations,omitempty"`
-	SEOTitle       string                   `json:"seo_title,omitempty"`
-	SEODescription string                   `json:"seo_description,omitempty"`
-	SEOKeywords   []string                 `json:"seo_keywords,omitempty"`
-	SortWeight     int                      `json:"sort_weight"`
-	CreatedBy      *uid.UID               `json:"created_by,omitempty"`
-	CreatedTime    time.Time                `json:"created_time"`
-	UpdatedTime    time.Time                `json:"updated_time"`
-	Values         map[string]interface{}   `json:"values,omitempty"`
+	ID                     uid.UID                  `json:"id"`
+	ContentSchemaID        uid.UID                  `json:"schema_id"`
+	SiteID                 uid.UID                  `json:"site_id"`
+	Locale                 string                   `json:"locale"`
+	Status                 EntryStatus              `json:"status"`
+	Version                int                      `json:"version"`
+	VersionHistory         []EntryVersionInfo       `json:"version_history,omitempty"`
+	PublishedTime          *time.Time               `json:"published_time,omitempty"`
+	PublishedBy            *uid.UID                 `json:"published_by,omitempty"`
+	ScheduledPublishTime   *time.Time               `json:"scheduled_publish_time,omitempty"`
+	ScheduledUnpublishTime *time.Time               `json:"scheduled_unpublish_time,omitempty"`
+	Relations              []map[string]interface{} `json:"relations,omitempty"`
+	SEOTitle               string                   `json:"seo_title,omitempty"`
+	SEODescription         string                   `json:"seo_description,omitempty"`
+	SEOKeywords            []string                 `json:"seo_keywords,omitempty"`
+	SortWeight             int                      `json:"sort_weight"`
+	CreatedBy              *uid.UID                 `json:"created_by,omitempty"`
+	CreatedTime            time.Time                `json:"created_time"`
+	UpdatedTime            time.Time                `json:"updated_time"`
+	Values                 map[string]interface{}   `json:"values,omitempty"`
 	// Resolved populate 结果：map[fieldName][]EntryOptionItem
 	// 契约：元素是 options 接口同款的摘要（id/schema_id/schema_name/title/updated_at），
 	// **不是**完整 EntryResponse（v1.7.0 起收窄）。omitempty 保证不传 populate 时该键不出现。
-	Resolved       map[string]interface{}   `json:"_resolved,omitempty"`
-	ContentSchema    *ContentSchemaResponse     `json:"content_schema,omitempty"`
+	Resolved      map[string]interface{} `json:"_resolved,omitempty"`
+	ContentSchema *ContentSchemaResponse `json:"content_schema,omitempty"`
 }
 
 // EntryVersionInfo 版本信息
 type EntryVersionInfo struct {
 	Version       int       `json:"version"`
-	CreatedBy     *uid.UID `json:"created_by,omitempty"`
-	CreatedTime     time.Time `json:"created_time"`
+	CreatedBy     *uid.UID  `json:"created_by,omitempty"`
+	CreatedTime   time.Time `json:"created_time"`
 	ChangeSummary string    `json:"change_summary,omitempty"`
 }
 
 // EntryListResponse 条目列表响应
 type EntryListResponse struct {
-	Items      []EntryResponseWithType `json:"items"`
-	Total      int64                  `json:"total"`
-	Page       int                    `json:"page"`
-	PageSize   int                    `json:"page_size"`
+	Items    []EntryResponseWithType `json:"items"`
+	Total    int64                   `json:"total"`
+	Page     int                     `json:"page"`
+	PageSize int                     `json:"page_size"`
 }
 
 // EntryListFilter 条目列表过滤条件
@@ -101,10 +101,10 @@ type EntryListFilter struct {
 	ContentSchemaID *uid.UID          `json:"schema_id"`
 	Status          *EntryStatus      `json:"status"`
 	Locale          *string           `json:"locale"`
-	Keyword         *string           `json:"keyword"`          // 搜索标题或内容
-	SortField       string            `json:"sort_field"`       // 排序字段
-	SortOrder       string            `json:"sort_order"`       // 排序方向: asc, desc
-	RelationFilters map[string]string `json:"-"`                // relation 反向过滤: map[field_name]ref_id
+	Keyword         *string           `json:"keyword"`    // 搜索标题或内容
+	SortField       string            `json:"sort_field"` // 排序字段
+	SortOrder       string            `json:"sort_order"` // 排序方向: asc, desc
+	RelationFilters map[string]string `json:"-"`          // relation 反向过滤: map[field_name]ref_id
 	// WithValues 仅当请求带 ?populate= 时置 true：
 	// ListBySite 需要 Values(+Field) 才能展开 relation；不加时保持 v1.6.11 的 SQL 数不变。
 	// 内部开关，绝不出现在任何对外契约（json:"-"）。
@@ -114,24 +114,24 @@ type EntryListFilter struct {
 // ToResponse 转换为响应
 func (e *Entry) ToResponse() EntryResponse {
 	resp := EntryResponse{
-		ID:             e.ID,
-		ContentSchemaID:  e.ContentSchemaID,
-		SiteID:         e.SiteID,
-		Locale:         e.Locale,
-		Status:         e.Status,
-		Version:        e.Version,
-		PublishedTime:  e.PublishedTime,
-		PublishedBy:    e.PublishedBy,
+		ID:                     e.ID,
+		ContentSchemaID:        e.ContentSchemaID,
+		SiteID:                 e.SiteID,
+		Locale:                 e.Locale,
+		Status:                 e.Status,
+		Version:                e.Version,
+		PublishedTime:          e.PublishedTime,
+		PublishedBy:            e.PublishedBy,
 		ScheduledPublishTime:   e.ScheduledPublishTime,
 		ScheduledUnpublishTime: e.ScheduledUnpublishTime,
-		SEOTitle:       e.SEOTitle,
-		SEODescription: e.SEODescription,
-		SEOKeywords:    e.SEOKeywords,
-		SortWeight:     e.SortWeight,
-		CreatedBy:      e.CreatedBy,
-		CreatedTime:      e.CreatedTime,
-		UpdatedTime:      e.UpdatedTime,
-		Values:         make(map[string]interface{}),
+		SEOTitle:               e.SEOTitle,
+		SEODescription:         e.SEODescription,
+		SEOKeywords:            e.SEOKeywords,
+		SortWeight:             e.SortWeight,
+		CreatedBy:              e.CreatedBy,
+		CreatedTime:            e.CreatedTime,
+		UpdatedTime:            e.UpdatedTime,
+		Values:                 make(map[string]interface{}),
 	}
 
 	// 解析 version_history (JSONArray)
@@ -197,7 +197,7 @@ type EntryResponseWithType struct {
 func (e *Entry) ToResponseWithTypeWithContentSchema(ct *ContentSchema) EntryResponseWithType {
 	return EntryResponseWithType{
 		EntryResponse: e.ToResponse(),
-		ContentSchema:   func() *ContentSchemaResponse { r := ct.ToResponse(); return &r }(),
+		ContentSchema: func() *ContentSchemaResponse { r := ct.ToResponse(); return &r }(),
 	}
 }
 
@@ -215,8 +215,8 @@ type BatchPublishRequest struct {
 
 // BatchResponse 批量操作响应
 type BatchResponse struct {
-	SuccessCount int `json:"success_count"`
-	FailedCount  int `json:"failed_count"`
+	SuccessCount int       `json:"success_count"`
+	FailedCount  int       `json:"failed_count"`
 	FailedIDs    []uid.UID `json:"failed_ids,omitempty"`
 }
 
@@ -225,9 +225,9 @@ type BatchResponse struct {
 type EntryOptionItem struct {
 	ID         uid.UID `json:"id"`
 	SchemaID   uid.UID `json:"schema_id"`
-	SchemaName string    `json:"schema_name"`
-	Title      string    `json:"title"`
-	UpdatedAt  string    `json:"updated_at"`
+	SchemaName string  `json:"schema_name"`
+	Title      string  `json:"title"`
+	UpdatedAt  string  `json:"updated_at"`
 }
 
 // EntryOptionsResponse options 接口分页响应

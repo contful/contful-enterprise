@@ -116,7 +116,7 @@ func (p *OBSProvider) URL(ctx context.Context, key string, expiresIn time.Durati
 		req := &obs.CreateSignedUrlInput{
 			Method:  obs.HttpMethodGet,
 			Bucket:  p.bucket,
-			Key:    p.fullKey(key),
+			Key:     p.fullKey(key),
 			Expires: int(expiresIn / time.Second),
 		}
 		output, err := p.client.CreateSignedUrl(req)

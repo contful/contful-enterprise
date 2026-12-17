@@ -37,6 +37,16 @@ jobs:
       - name: Vet
         run: cd admin && go vet ./... && cd ../openapi && go vet ./...
 
+      # gofmt 门禁：防止格式债随时间回流（当前全仓 gofmt -s 干净）
+      - name: gofmt check
+        run: |
+          files=$(gofmt -s -l admin openapi shared cli pkg)
+          if [ -n "$files" ]; then
+            echo "以下文件未遵循 gofmt -s，请运行 gofmt -s -w 修复："
+            echo "$files"
+            exit 1
+          fi
+
       - name: Test
         run: cd admin && go test -v -race ./... && cd ../openapi && go test -v -race ./...
 

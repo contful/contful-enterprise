@@ -6,11 +6,11 @@ import (
 	"context"
 	"time"
 
-	"github.com/contful/contful/admin/internal/database"
-	"github.com/contful/contful/admin/internal/model"
-	"github.com/contful/contful/admin/internal/metrics"
-	"github.com/contful/contful/admin/internal/repository"
 	"github.com/contful/contful-enterprise/shared/uid"
+	"github.com/contful/contful/admin/internal/database"
+	"github.com/contful/contful/admin/internal/metrics"
+	"github.com/contful/contful/admin/internal/model"
+	"github.com/contful/contful/admin/internal/repository"
 	"github.com/rs/zerolog"
 	"gorm.io/gorm"
 )

@@ -10,7 +10,7 @@ import (
 type TokenContext struct {
 	TokenID uid.UID `json:"token_id"`
 	SiteID  uid.UID `json:"site_id"`
-	Name    string    `json:"name"`
+	Name    string  `json:"name"`
 	// Scopes 权限范围（v1.9）：read / write_draft / publish / delete / schema_write。
 	// 由 token 校验那一次查询顺带取出（0 新增 SQL），判定全部在内存里做。
 	Scopes    []string `json:"scopes"`

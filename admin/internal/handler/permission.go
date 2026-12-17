@@ -5,8 +5,8 @@ package handler
 import (
 	"net/http"
 
-	"github.com/gin-gonic/gin"
 	"github.com/contful/contful-enterprise/shared/uid"
+	"github.com/gin-gonic/gin"
 
 	"github.com/contful/contful/admin/internal/model"
 	"github.com/contful/contful/admin/internal/repository"
@@ -39,12 +39,12 @@ func (h *PermissionHandler) List(c *gin.Context) {
 		SortOrder int    `json:"sort_order"`
 	}
 	type GroupWithPerms struct {
-		ID          string      `json:"id"`
-		GroupKey    string      `json:"group_key"`
-		Label       string      `json:"label"`
-		LabelEn     string      `json:"label_en"`
-		SortOrder   int         `json:"sort_order"`
-		Permissions []PermItem  `json:"permissions"`
+		ID          string     `json:"id"`
+		GroupKey    string     `json:"group_key"`
+		Label       string     `json:"label"`
+		LabelEn     string     `json:"label_en"`
+		SortOrder   int        `json:"sort_order"`
+		Permissions []PermItem `json:"permissions"`
 	}
 
 	permMap := make(map[uid.UID][]model.Permission)

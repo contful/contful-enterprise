@@ -41,9 +41,9 @@ func NewSchemaService(
 // 创建内容模型错误
 var (
 	ErrContentSchemaNotFound = errors.New("content type not found")
-	ErrSlugAlreadyExists   = errors.New("slug already exists")
-	ErrInvalidSlug         = errors.New("invalid slug format")
-	ErrCannotChangeKind    = errors.New("cannot change content type kind after creation")
+	ErrSlugAlreadyExists     = errors.New("slug already exists")
+	ErrInvalidSlug           = errors.New("invalid slug format")
+	ErrCannotChangeKind      = errors.New("cannot change content type kind after creation")
 
 	// ErrInvalidFieldType 字段类型不在白名单内（v1.8.0：password 已从白名单移除）。
 	// handler 映射为 400。DTO 的 `binding:"oneof=…"` 是主闸门，这里是纵深防线
@@ -74,17 +74,17 @@ func (s *SchemaService) Create(ctx context.Context, siteID uid.UID, userID *uid.
 
 	// 创建内容模型
 	ct := &model.ContentSchema{
-		ID:                   uid.New(),
-		SiteID:               siteID,
-		Name:                 strings.TrimSpace(req.Name),
-		Slug:                 slug,
-		Description:          req.Description,
-		Kind:                 req.Kind,
-		VersioningEnabled:    req.VersioningEnabled,
+		ID:                    uid.New(),
+		SiteID:                siteID,
+		Name:                  strings.TrimSpace(req.Name),
+		Slug:                  slug,
+		Description:           req.Description,
+		Kind:                  req.Kind,
+		VersioningEnabled:     req.VersioningEnabled,
 		DraftAutosaveInterval: req.DraftAutosaveInterval,
-		IsActive:             true,
-		SortOrder:            req.SortOrder,
-		CreatedBy:            userID,
+		IsActive:              true,
+		SortOrder:             req.SortOrder,
+		CreatedBy:             userID,
 	}
 
 	if err := s.csRepo.Create(ctx, ct); err != nil {
@@ -558,4 +558,3 @@ func (s *SchemaService) VerifySchema(ctx context.Context, id uid.UID) (*VerifySc
 	}
 	return result, nil
 }
-

@@ -9,13 +9,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/subosito/gotenv"
 	"github.com/spf13/viper"
+	"github.com/subosito/gotenv"
 )
 
 // Config Open API 配置
 type Config struct {
-	Server    ServerConfig     `mapstructure:"server"`
+	Server    ServerConfig    `mapstructure:"server"`
 	Database  DatabaseConfig  `mapstructure:"database"`
 	Redis     RedisConfig     `mapstructure:"redis"`
 	Storage   StorageConfig   `mapstructure:"storage"`
@@ -306,26 +306,26 @@ func setDefaults(v *viper.Viper) {
 // readEnvOverrides 读取环境变量覆盖
 func readEnvOverrides(v *viper.Viper) {
 	envMappings := map[string]string{
-		"DB_HOST":               "database.host",
-		"DB_PORT":               "database.port",
-		"DB_TYPE":               "database.type",
-		"DB_USER":               "database.user",
-		"DB_PASSWORD":           "database.password",
-		"DB_NAME":               "database.name",
-		"DB_SCHEMA":             "database.schema",
-		"DB_SSL_MODE":           "database.ssl_mode",
-		"REDIS_HOST":            "redis.host",
-		"REDIS_PORT":            "redis.port",
-		"REDIS_PASSWORD":        "redis.password",
-		"REDIS_DB":              "redis.db",
-		"SERVER_PORT":           "server.port",
-		"SECRET":                "security.secret",
-		"SECRET_ALGORITHM":      "security.algorithm",
-		"STORAGE_DRIVER":        "storage.driver",
-		"STORAGE_UPLOAD_DIR":    "storage.upload_dir",
+		"DB_HOST":                    "database.host",
+		"DB_PORT":                    "database.port",
+		"DB_TYPE":                    "database.type",
+		"DB_USER":                    "database.user",
+		"DB_PASSWORD":                "database.password",
+		"DB_NAME":                    "database.name",
+		"DB_SCHEMA":                  "database.schema",
+		"DB_SSL_MODE":                "database.ssl_mode",
+		"REDIS_HOST":                 "redis.host",
+		"REDIS_PORT":                 "redis.port",
+		"REDIS_PASSWORD":             "redis.password",
+		"REDIS_DB":                   "redis.db",
+		"SERVER_PORT":                "server.port",
+		"SECRET":                     "security.secret",
+		"SECRET_ALGORITHM":           "security.algorithm",
+		"STORAGE_DRIVER":             "storage.driver",
+		"STORAGE_UPLOAD_DIR":         "storage.upload_dir",
 		"STORAGE_MAX_UPLOAD_SIZE_MB": "storage.max_upload_size_mb",
-		"STORAGE_BASE_URL":      "storage.base_url",
-		"LOG_LEVEL":             "logging.level",
+		"STORAGE_BASE_URL":           "storage.base_url",
+		"LOG_LEVEL":                  "logging.level",
 	}
 
 	for envKey, configKey := range envMappings {

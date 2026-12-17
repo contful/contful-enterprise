@@ -18,14 +18,14 @@ import (
 // SystemConfig 系统配置表模型
 type SystemConfig struct {
 	ID          uid.UID `gorm:"primaryKey;default:gen_random_uuid()" json:"id"`
-	ConfigKey   string    `gorm:"type:varchar(100);unique;not null" json:"config_key"`
-	ConfigValue string    `gorm:"type:text" json:"config_value"`
-	ValueType   string    `gorm:"type:varchar(20);not null;default:'string'" json:"value_type"`
-	Description string    `gorm:"type:text" json:"description"`
-	IsPublic    bool      `gorm:"not null;default:false" json:"is_public"`
-	IsSystem    bool      `gorm:"not null;default:false" json:"is_system"`
-	CreatedTime string    `gorm:"type:timestamptz;not null;default:now()" json:"created_time"`
-	UpdatedTime string    `gorm:"type:timestamptz;not null;default:now()" json:"updated_time"`
+	ConfigKey   string  `gorm:"type:varchar(100);unique;not null" json:"config_key"`
+	ConfigValue string  `gorm:"type:text" json:"config_value"`
+	ValueType   string  `gorm:"type:varchar(20);not null;default:'string'" json:"value_type"`
+	Description string  `gorm:"type:text" json:"description"`
+	IsPublic    bool    `gorm:"not null;default:false" json:"is_public"`
+	IsSystem    bool    `gorm:"not null;default:false" json:"is_system"`
+	CreatedTime string  `gorm:"type:timestamptz;not null;default:now()" json:"created_time"`
+	UpdatedTime string  `gorm:"type:timestamptz;not null;default:now()" json:"updated_time"`
 }
 
 func (SystemConfig) TableName() string {

@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/contful/contful/admin/internal/model"
 	"github.com/contful/contful-enterprise/shared/uid"
+	"github.com/contful/contful/admin/internal/model"
 	"github.com/rs/zerolog/log"
 	"gorm.io/gorm"
 )

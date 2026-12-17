@@ -13,10 +13,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/contful/contful-enterprise/shared/uid"
 	"github.com/contful/contful/admin/internal/model"
 	"github.com/contful/contful/admin/internal/repository"
 	"github.com/gin-gonic/gin"
-	"github.com/contful/contful-enterprise/shared/uid"
 )
 
 // WebhookHandler Webhook 管理接口

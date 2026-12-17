@@ -131,16 +131,16 @@ func (s *CacheService) Delete(ctx context.Context, key string) error {
 // 当内容发布/取消发布时调用
 func (s *CacheService) InvalidateSite(ctx context.Context, siteID uid.UID) (int64, error) {
 	pattern := s.GetSitePattern(siteID)
-	
+
 	var cursor uint64
 	var deletedCount int64
-	
+
 	for {
 		keys, nextCursor, err := s.rdb.Scan(ctx, cursor, pattern, 100).Result()
 		if err != nil {
 			return deletedCount, fmt.Errorf("redis scan failed: %w", err)
 		}
-		
+
 		if len(keys) > 0 {
 			deleted, err := s.rdb.Del(ctx, keys...).Result()
 			if err != nil {
@@ -148,29 +148,29 @@ func (s *CacheService) InvalidateSite(ctx context.Context, siteID uid.UID) (int6
 			}
 			deletedCount += deleted
 		}
-		
+
 		cursor = nextCursor
 		if cursor == 0 {
 			break
 		}
 	}
-	
+
 	return deletedCount, nil
 }
 
 // InvalidateContentSchema 清除指定内容模型的所有缓存
 func (s *CacheService) InvalidateContentSchema(ctx context.Context, siteID uid.UID, slug string) (int64, error) {
 	pattern := fmt.Sprintf("%s%s:%s:*", CacheKeyPrefix, siteID.String(), slug)
-	
+
 	var cursor uint64
 	var deletedCount int64
-	
+
 	for {
 		keys, nextCursor, err := s.rdb.Scan(ctx, cursor, pattern, 100).Result()
 		if err != nil {
 			return deletedCount, fmt.Errorf("redis scan failed: %w", err)
 		}
-		
+
 		if len(keys) > 0 {
 			deleted, err := s.rdb.Del(ctx, keys...).Result()
 			if err != nil {
@@ -178,12 +178,12 @@ func (s *CacheService) InvalidateContentSchema(ctx context.Context, siteID uid.U
 			}
 			deletedCount += deleted
 		}
-		
+
 		cursor = nextCursor
 		if cursor == 0 {
 			break
 		}
 	}
-	
+
 	return deletedCount, nil
 }

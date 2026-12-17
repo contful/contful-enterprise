@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/contful/contful/admin/internal/model"
 	"github.com/contful/contful-enterprise/shared/uid"
+	"github.com/contful/contful/admin/internal/model"
 )
 
 // 本文件覆盖 v1.6.11 的 Issue #115 / R4（条目状态写入无校验 + 权限漏洞）。
@@ -21,6 +21,7 @@ import (
 // 唯一判据（规则表第 1~8 行收敛成一句）：
 //
 //	RequiresPublishPerm = (from == published) XOR (to == published)
+//
 // mustParseUID 测试辅助：解析 UID，失败 panic
 func mustParseUID(s string) uid.UID {
 	u, err := uid.Parse(s)

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/contful/contful/admin/internal/model"
 	"github.com/contful/contful-enterprise/shared/uid"
+	"github.com/contful/contful/admin/internal/model"
 )
 
 // =============================================================================
@@ -143,10 +143,10 @@ func TestDetectAbnormalLogin_FiltersIrrelevantLogs(t *testing.T) {
 	now := time.Now()
 	userID := uid.New()
 	logs := []model.AuditLog{
-		{Category: model.AuditTypeContent, Action: "login", UserID: &userID, IPAddress: "10.0.0.1", CreatedTime: now},       // wrong category
-		{Category: model.AuditTypeAuth, Action: "logout", UserID: &userID, IPAddress: "10.0.0.1", CreatedTime: now},       // wrong action
-		{Category: model.AuditTypeAuth, Action: "login", UserID: nil, IPAddress: "10.0.0.1", CreatedTime: now},            // no user_id
-		{Category: model.AuditTypeAuth, Action: "login", UserID: &userID, IPAddress: "", CreatedTime: now},                // no ip
+		{Category: model.AuditTypeContent, Action: "login", UserID: &userID, IPAddress: "10.0.0.1", CreatedTime: now}, // wrong category
+		{Category: model.AuditTypeAuth, Action: "logout", UserID: &userID, IPAddress: "10.0.0.1", CreatedTime: now},   // wrong action
+		{Category: model.AuditTypeAuth, Action: "login", UserID: nil, IPAddress: "10.0.0.1", CreatedTime: now},        // no user_id
+		{Category: model.AuditTypeAuth, Action: "login", UserID: &userID, IPAddress: "", CreatedTime: now},            // no ip
 	}
 
 	// 所有记录都应该被滤掉（不符合 auth+login+有user+有ip）

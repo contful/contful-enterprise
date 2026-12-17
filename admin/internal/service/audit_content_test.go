@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/contful/contful-enterprise/shared/uid"
 	"github.com/contful/contful/admin/internal/model"
 	"github.com/gin-gonic/gin"
-	"github.com/contful/contful-enterprise/shared/uid"
 )
 
 // TestContentLogOptionsOrder 验证 LogContent 的选项组合顺序：

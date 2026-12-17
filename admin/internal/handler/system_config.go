@@ -7,10 +7,10 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/gin-gonic/gin"
 	"github.com/contful/contful/admin/internal/model"
 	"github.com/contful/contful/admin/internal/repository"
 	"github.com/contful/contful/admin/internal/service"
+	"github.com/gin-gonic/gin"
 )
 
 type SystemConfigHandler struct {
@@ -135,9 +135,9 @@ func (h *SystemConfigHandler) GetSiteConfig(c *gin.Context) {
 	ctx := c.Request.Context()
 	c.JSON(http.StatusOK, model.NewSuccessResponse(gin.H{
 		// 站点品牌
-		"site_name":           h.configRepo.GetString(ctx, "site_name", "Contful"),
-		"site_description":    h.configRepo.GetString(ctx, "site_description", ""),
-		"logo_url":            h.configRepo.GetString(ctx, "logo_url", ""),
+		"site_name":            h.configRepo.GetString(ctx, "site_name", "Contful"),
+		"site_description":     h.configRepo.GetString(ctx, "site_description", ""),
+		"logo_url":             h.configRepo.GetString(ctx, "logo_url", ""),
 		"login_background_url": h.configRepo.GetString(ctx, "login_background_url", ""),
 		// 安全策略
 		"mfa_enforced":        h.configRepo.GetBool(ctx, "mfa_enforced", false),

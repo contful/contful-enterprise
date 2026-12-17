@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/contful/contful-enterprise/shared/uid"
+	"github.com/gin-gonic/gin"
 	"github.com/rs/zerolog/log"
 
 	"github.com/contful/contful/admin/internal/middleware"
@@ -588,15 +588,15 @@ func (s *sharedStrings) toXML() string {
 }
 
 type worksheet struct {
-	name  string
-	rows  [][]xlsxCell
-	cols  int
+	name   string
+	rows   [][]xlsxCell
+	cols   int
 	frozen bool
 }
 
 type xlsxCell struct {
 	value string
-	style int // 0=default, 1=green, 2=yellow, 3=red
+	style int  // 0=default, 1=green, 2=yellow, 3=red
 	isStr bool // true = shared string, false = inline
 }
 

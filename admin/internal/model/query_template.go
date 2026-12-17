@@ -25,7 +25,7 @@ func (AuditQueryTemplate) TableName() string {
 // AuditTemplateConditions 查询模板条件结构（Conditions 字段的反序列化目标）
 type AuditTemplateConditions struct {
 	Keyword    string `json:"keyword,omitempty"`
-	Combinator string `json:"combinator,omitempty"` // "and" | "or"
+	Combinator string `json:"combinator,omitempty"`  // "and" | "or"
 	TimePreset string `json:"time_preset,omitempty"` // "1h" | "24h" | "7d"
 	Category   string `json:"category,omitempty"`
 	Level      string `json:"level,omitempty"`

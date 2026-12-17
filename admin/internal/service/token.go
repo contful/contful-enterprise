@@ -15,8 +15,8 @@ import (
 
 	"github.com/rs/zerolog/log"
 
-	"github.com/contful/contful/admin/internal/model"
 	"github.com/contful/contful/admin/internal/crypto"
+	"github.com/contful/contful/admin/internal/model"
 	"github.com/contful/contful/admin/internal/repository"
 
 	"github.com/contful/contful-enterprise/shared/uid"
