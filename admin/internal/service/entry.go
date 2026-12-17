@@ -22,10 +22,14 @@ type RelationConfig struct {
 }
 
 // EntryService 条目服务
+//
+// v1.8.0：assetRepo 是 media 字段的资源仓储，写侧校验（validateMediaValue）与
+// used_count 记账（adjustMediaUsedCounts）共用；F11 显式注入，不在 service 内部 new。
 type EntryService struct {
 	entryRepo       *repository.EntryRepository
 	contentSchemaRepo *repository.SchemaRepository
 	fieldRepo       *repository.FieldRepository
+	assetRepo       *repository.AssetRepository
 }
 
 // NewEntryService 新建服务
@@ -33,11 +37,13 @@ func NewEntryService(
 	entryRepo *repository.EntryRepository,
 	contentSchemaRepo *repository.SchemaRepository,
 	fieldRepo *repository.FieldRepository,
+	assetRepo *repository.AssetRepository,
 ) *EntryService {
 	return &EntryService{
 		entryRepo:       entryRepo,
 		contentSchemaRepo: contentSchemaRepo,
 		fieldRepo:       fieldRepo,
+		assetRepo:       assetRepo,
 	}
 }
 
@@ -85,7 +91,7 @@ func (s *EntryService) Create(ctx context.Context, siteID uid.UID, userID *uid.U
 		entry.SEOKeywords = req.SEOKeywords
 	}
 
-	// 事务: 创建条目 + 字段值 + 签名
+	// 事务: 创建条目 + 字段值 + 签名 + used_count 记账
 	err = s.entryRepo.WithTransaction(func(txRepo *repository.EntryRepository) error {
 		// 创建条目
 		if err := txRepo.Create(ctx, entry); err != nil {
@@ -94,11 +100,16 @@ func (s *EntryService) Create(ctx context.Context, siteID uid.UID, userID *uid.U
 
 		// 解析并验证字段值
 		if len(req.Values) > 0 {
-			values, err := s.parseAndValidateValues(ctx, contentSchema.Fields, entry.ID, req.Values)
+			values, err := s.parseAndValidateValues(ctx, siteID, contentSchema.Fields, entry.ID, req.Values)
 			if err != nil {
 				return err
 			}
 			if err := txRepo.CreateValues(ctx, values); err != nil {
+				return err
+			}
+			// media 引用记账（+）：与条目写入同一事务（U1）
+			deltas := newValuesMediaDeltas(contentSchema.Fields, values)
+			if err := s.adjustMediaUsedCounts(ctx, txRepo, deltas); err != nil {
 				return err
 			}
 			entry.Values = values
@@ -171,6 +182,13 @@ func (s *EntryService) List(ctx context.Context, siteID uid.UID, filter *model.E
 // 跨 published 边界时要求 opts.AllowPublish（= 调用方具备 entry:publish），
 // 并补齐与 Publish / Unpublish 完全等价的副作用（见 applyPublishState / applyUnpublishState）。
 // 返回的 EntryStatusTransition 供 handler 决定审计 action（entry:update / entry:publish / entry:unpublish）。
+//
+// 关于 values（v1.9.1 ⑤）：req.Values 的 nil / 非 nil 是**两种不同的请求**——
+//   - nil（JSON 里没传 values）：不动字段值；
+//   - 非 nil（含显式 `"values": {}`）：全量替换，空对象 = 清空该条目的全部字段值。
+//
+// 关于 version（v1.9.1 ④）：内容真的变了才递增（见 applyEntryContentFields），
+// 发布态的 ++ 仍然只发生在 applyPublishState（同一请求内不重复加）。
 func (s *EntryService) Update(ctx context.Context, siteID uid.UID, userID *uid.UID, id uid.UID, req *model.EntryUpdate, integritySvc *IntegrityService, opts UpdateOptions) (*model.Entry, EntryStatusTransition, error) {
 	entry, err := s.entryRepo.GetByIDWithValues(ctx, id)
 	if err != nil {
@@ -194,53 +212,11 @@ func (s *EntryService) Update(ctx context.Context, siteID uid.UID, userID *uid.U
 		return nil, transition, err
 	}
 
-	// 更新基础字段
-	if req.Locale != nil {
-		entry.Locale = *req.Locale
-	}
-	// 状态流转：校验必须早于事务（非法请求不开事务、不会删 entry_values）
-	if req.Status != nil {
-		tr, err := ResolveEntryStatusTransition(entry.Status, *req.Status)
-		if err != nil {
-			return nil, transition, err // ErrInvalidEntryStatus → 400
-		}
-		if tr.RequiresPublishPerm && !opts.AllowPublish {
-			return nil, transition, ErrEntryStatusForbidden // → 403
-		}
-		if tr.Changed {
-			now := time.Now()
-			switch {
-			case tr.To == model.EntryStatusPublished:
-				// 进入已发布态：与 POST /:id/publish 完全等价（version++、published_*、version_history）
-				applyPublishState(entry, userID, req.ChangeSummary, now)
-			case tr.From == model.EntryStatusPublished:
-				// 离开已发布态：先按取消发布语义清空 published_*，再按需覆盖为 archived
-				applyUnpublishState(entry)
-				entry.Status = tr.To
-			default:
-				// draft <-> archived 内部态切换：只改 status
-				entry.Status = tr.To
-			}
-		}
-		transition = tr
-	}
-	if req.SEOTitle != nil {
-		entry.SEOTitle = *req.SEOTitle
-	}
-	if req.SEODescription != nil {
-		entry.SEODescription = *req.SEODescription
-	}
-	if req.SEOKeywords != nil {
-		entry.SEOKeywords = req.SEOKeywords
-	}
-	if req.SortWeight != nil {
-		entry.SortWeight = *req.SortWeight
-	}
-	if req.ScheduledPublishTime != nil {
-		entry.ScheduledPublishTime = req.ScheduledPublishTime
-	}
-	if req.ScheduledUnpublishTime != nil {
-		entry.ScheduledUnpublishTime = req.ScheduledUnpublishTime
+	// 状态流转 + 内容字段 + 版本号（纯函数，校验必须早于事务：非法请求不开事务、
+	// 不会删 entry_values）。抽出去是为了能脱离 DB 单测（见 entry_update_version_test.go）。
+	transition, err = prepareEntryUpdate(entry, req, userID, opts)
+	if err != nil {
+		return nil, transition, err
 	}
 
 	// 事务: 更新条目 + 字段值 + 重新签名
@@ -250,25 +226,37 @@ func (s *EntryService) Update(ctx context.Context, siteID uid.UID, userID *uid.U
 			return err
 		}
 
-		// 更新字段值
-		if len(req.Values) > 0 {
+		// 更新字段值（v1.9.1 ⑤：判 req.Values != nil 而不是 len > 0 ——
+		// 显式 `"values": {}` 表示「清空全部字段值」，len 判定会让它变成 no-op）
+		if req.Values != nil {
+			// 旧值的 media 引用：必须在 DeleteValues 之前取。
+			// entry.Values 来自 GetByIDWithValues 的 Preload("Field")，mediaDeltas 依赖
+			// ev.Field 判定字段类型（没有 Field 会被跳过）。
+			oldDeltas := mediaDeltas(entry.Values)
+
 			// 删除旧值
 			if err := txRepo.DeleteValues(ctx, entry.ID); err != nil {
 				return err
 			}
 
-			// 解析并验证新值
-			values, err := s.parseAndValidateValues(ctx, contentSchema.Fields, entry.ID, req.Values)
+			// 解析并验证新值（空 values → 空切片 → CreateValues no-op → 旧值不回填）
+			values, err := s.parseAndValidateValues(ctx, siteID, contentSchema.Fields, entry.ID, req.Values)
 			if err != nil {
 				return err
 			}
 			if err := txRepo.CreateValues(ctx, values); err != nil {
 				return err
 			}
+
+			// media 引用差分记账（new − old）：值未变 → 差值为空 → 不产生 UPDATE（U1，同一事务）
+			newDeltas := newValuesMediaDeltas(contentSchema.Fields, values)
+			if err := s.adjustMediaUsedCounts(ctx, txRepo, mediaDeltaDiff(oldDeltas, newDeltas)); err != nil {
+				return err
+			}
 			entry.Values = values
 		}
 
-		// 重新签名
+		// 重新签名（签名载荷含 version → 必须在这里、version 已定之后签）
 		if integritySvc != nil {
 			if err := integritySvc.SignEntry(entry, entry.Values); err != nil {
 				return err
@@ -288,9 +276,193 @@ func (s *EntryService) Update(ctx context.Context, siteID uid.UID, userID *uid.U
 	return entry, transition, nil
 }
 
-// checkEntryReferences 检查条目是否被其他条目的 relation 字段引用
-func (s *EntryService) checkEntryReferences(ctx context.Context, entryID uid.UID) ([]model.ReferencingEntry, error) {
-	return s.entryRepo.FindReferencingEntries(ctx, entryID.String())
+// prepareEntryUpdate 把一次 PUT 请求里**所有非 DB 的副作用**应用到 entry 上：状态流转、
+// 内容字段、版本号。返回解析出的状态流转（供 handler 选审计 action）。
+//
+// 抽成纯函数（不碰 DB / gin.Context）的两个理由：
+//   - 状态流转的权限校验必须早于事务（非法请求不开事务）；
+//   - 「内容更新也让 version 递增」（v1.9.1 ④）是纯内存判定，只有抽出来才测得动
+//     （本包没有 DB 测试夹具，service 层的测试一律是纯函数测试）。
+//
+// version 的递增规则（v1.9.1 ④ 的唯一口径）：
+//
+//	进入 published（applyPublishState）→ version++ 且追加 version_history（既有行为）
+//	其余状态流转（draft<->archived、published→draft）→ 不动 version
+//	内容字段发生实际变更（values/seo/sort_weight/locale）→ version++，**不**写 version_history
+//	同一请求里既有状态流转（进 published）又有内容变更 → 只 +1（发布副作用已经加过）
+//
+// 为什么内容变更不写 version_history：version_history 目前是「发布流水」（
+// applyPublishState 是它唯一的写入点，回归测试守着这一点）。把它扩成内容流水会改变
+// 该字段的含义与体积（每次改一个字段记一条），超出本次修复范围。
+func prepareEntryUpdate(entry *model.Entry, req *model.EntryUpdate, userID *uid.UID, opts UpdateOptions) (EntryStatusTransition, error) {
+	transition := EntryStatusTransition{From: entry.Status, To: entry.Status}
+	if entry == nil || req == nil {
+		return transition, nil
+	}
+
+	// 状态流转：校验必须早于任何写入
+	publishedByStatusTransition := false
+	if req.Status != nil {
+		tr, err := ResolveEntryStatusTransition(entry.Status, *req.Status)
+		if err != nil {
+			return transition, err // ErrInvalidEntryStatus → 400
+		}
+		if tr.RequiresPublishPerm && !opts.AllowPublish {
+			return transition, ErrEntryStatusForbidden // → 403
+		}
+		if tr.Changed {
+			now := time.Now()
+			switch {
+			case tr.To == model.EntryStatusPublished:
+				// 进入已发布态：与 POST /:id/publish 完全等价（version++、published_*、version_history）
+				applyPublishState(entry, userID, req.ChangeSummary, now)
+				publishedByStatusTransition = true
+			case tr.From == model.EntryStatusPublished:
+				// 离开已发布态：先按取消发布语义清空 published_*，再按需覆盖为 archived
+				applyUnpublishState(entry)
+				entry.Status = tr.To
+			default:
+				// draft <-> archived 内部态切换：只改 status
+				entry.Status = tr.To
+			}
+		}
+		transition = tr
+	}
+
+	// 内容字段（不含 status）
+	if applyEntryContentFields(entry, req) && !publishedByStatusTransition {
+		entry.Version++
+	}
+
+	// 排期时间：不是内容（不影响投递内容），不动 version
+	if req.ScheduledPublishTime != nil {
+		entry.ScheduledPublishTime = req.ScheduledPublishTime
+	}
+	if req.ScheduledUnpublishTime != nil {
+		entry.ScheduledUnpublishTime = req.ScheduledUnpublishTime
+	}
+
+	return transition, nil
+}
+
+// applyEntryContentFields 把 EntryUpdate 里的**内容字段**写到 entry 上，并报告内容是否真的变了。
+//
+// 「内容变更」的口径（v1.9.1 ④，写死这一处）：
+//
+//	values       → req.Values != nil 即算变更（见下）
+//	locale       → *req.Locale != entry.Locale
+//	seo_title    → 值不同
+//	seo_description → 值不同
+//	seo_keywords → 切片不相等
+//	sort_weight  → 值不同
+//
+// 为什么 values 用「传了就算」而不做逐字段 diff：
+//   - PUT 的 values 是**全量替换**语义，客户端本来就要把所有字段值发上来；
+//   - 落库形态与入参形态并不总是逐字节相等（media 归一化成 {"asset_ids":[…]}、
+//     字符串化的 JSON 会被解析成对象、清空字段根本不落行），做 diff 得先跑一遍
+//     parseAndValidateValues —— 那已经是事务里的活了，而 version 必须在签名之前定；
+//   - 显式 `"values": {}`（清空全部字段）必须算变更，否则「清空最后一个字段」不会涨版本。
+//
+// 由此带来的已知代价：客户端重复提交完全相同的 values 也会涨 version
+// （CLI 的 --merge 路径已经做了 EqualValues 比对，不会重复发；Console 的保存按钮
+// 是用户显式动作，涨一个 version 可以接受）。
+func applyEntryContentFields(entry *model.Entry, req *model.EntryUpdate) bool {
+	if entry == nil || req == nil {
+		return false
+	}
+	changed := false
+
+	if req.Locale != nil {
+		if *req.Locale != entry.Locale {
+			changed = true
+		}
+		entry.Locale = *req.Locale
+	}
+	if req.SEOTitle != nil {
+		if *req.SEOTitle != entry.SEOTitle {
+			changed = true
+		}
+		entry.SEOTitle = *req.SEOTitle
+	}
+	if req.SEODescription != nil {
+		if *req.SEODescription != entry.SEODescription {
+			changed = true
+		}
+		entry.SEODescription = *req.SEODescription
+	}
+	if req.SEOKeywords != nil {
+		if !sameStringSlice(req.SEOKeywords, entry.SEOKeywords) {
+			changed = true
+		}
+		entry.SEOKeywords = req.SEOKeywords
+	}
+	if req.SortWeight != nil {
+		if *req.SortWeight != entry.SortWeight {
+			changed = true
+		}
+		entry.SortWeight = *req.SortWeight
+	}
+	// values 是全量替换：只要请求带了 values（含显式空对象 = 清空全部字段），就算内容变更
+	if req.Values != nil {
+		changed = true
+	}
+
+	return changed
+}
+
+// sameStringSlice 判断两个字符串切片是否**逐元素相同**（顺序敏感；nil 与空切片视为相同）。
+func sameStringSlice(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// checkEntryReferences 检查条目是否被其他条目的 relation 字段引用（级联删除保护用）
+//
+// siteID 必传：反向引用查询本身带站点过滤（跨站引用者不参与本站的删除保护判定）。
+func (s *EntryService) checkEntryReferences(ctx context.Context, siteID uid.UID, entryID uid.UID) ([]model.ReferencingEntry, error) {
+	refs, err := s.entryRepo.FindReferencingEntries(ctx, siteID, entryID.String())
+	if err != nil {
+		return nil, err
+	}
+	if refs == nil {
+		return []model.ReferencingEntry{}, nil
+	}
+	return refs, nil
+}
+
+// GetReferencingEntries 查询引用了指定条目的其他条目（反向引用只读 API，P1-3）。
+//
+// 先校验条目归属本站（与 GetByID 的站点校验语义一致，防跨站探测），
+// 再走带站点过滤的反向引用查询。空结果返回**空切片**（不是 nil），
+// 以保证 handler 输出 [] 而不是 null。
+func (s *EntryService) GetReferencingEntries(ctx context.Context, siteID uid.UID, id uid.UID) ([]model.ReferencingEntry, error) {
+	// 归属校验：复用 repo.GetByID（不取 GetByIDWithType 的 3 次 Preload，展示接口不需要字段值）
+	entry, err := s.entryRepo.GetByID(ctx, id)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrEntryNotFound
+		}
+		return nil, err
+	}
+	if entry.SiteID != siteID {
+		return nil, ErrEntryNotFound
+	}
+
+	refs, err := s.entryRepo.FindReferencingEntries(ctx, siteID, id.String())
+	if err != nil {
+		return nil, err
+	}
+	if refs == nil {
+		return []model.ReferencingEntry{}, nil
+	}
+	return refs, nil
 }
 
 // Delete 删除条目
@@ -309,7 +481,7 @@ func (s *EntryService) Delete(ctx context.Context, siteID uid.UID, id uid.UID) e
 	}
 
 	// 级联删除保护：检查是否被其他条目引用
-	refs, err := s.checkEntryReferences(ctx, id)
+	refs, err := s.checkEntryReferences(ctx, siteID, id)
 	if err != nil {
 		return err
 	}
@@ -317,7 +489,18 @@ func (s *EntryService) Delete(ctx context.Context, siteID uid.UID, id uid.UID) e
 		return &ReferencedError{Refs: refs}
 	}
 
-	return s.entryRepo.Delete(ctx, id)
+	// 事务: 取该条目的 media 引用 + 删除条目 + 扣减 used_count（U1：同一事务）
+	return s.entryRepo.WithTransaction(func(txRepo *repository.EntryRepository) error {
+		// 删除前先取引用（1 条 SQL），避免逐条 GetByIDWithValues 读值
+		refs, err := txRepo.MediaAssetRefsByEntryIDs(ctx, []uid.UID{id})
+		if err != nil {
+			return err
+		}
+		if err := txRepo.Delete(ctx, id); err != nil {
+			return err
+		}
+		return s.adjustMediaUsedCounts(ctx, txRepo, negatedDeltas(refs))
+	})
 }
 
 // Publish 发布条目
@@ -506,7 +689,7 @@ func (s *EntryService) BatchDelete(ctx context.Context, siteID uid.UID, ids []ui
 			continue
 		}
 		// 级联删除保护
-		refs, err := s.checkEntryReferences(ctx, id)
+		refs, err := s.checkEntryReferences(ctx, siteID, id)
 		if err != nil {
 			continue // 查询失败则跳过
 		}
@@ -522,7 +705,20 @@ func (s *EntryService) BatchDelete(ctx context.Context, siteID uid.UID, ids []ui
 		return &model.BatchResponse{SuccessCount: 0, FailedCount: failedCount}, nil
 	}
 
-	count, err := s.entryRepo.BatchDelete(ctx, validIDs)
+	// 事务: 取这批条目的 media 引用 + 批量删除 + 扣减 used_count（U1：同一事务，1 条 SQL 取引用）
+	var count int64
+	err := s.entryRepo.WithTransaction(func(txRepo *repository.EntryRepository) error {
+		refs, err := txRepo.MediaAssetRefsByEntryIDs(ctx, validIDs)
+		if err != nil {
+			return err
+		}
+		deleted, err := txRepo.BatchDelete(ctx, validIDs)
+		if err != nil {
+			return err
+		}
+		count = deleted
+		return s.adjustMediaUsedCounts(ctx, txRepo, negatedDeltas(refs))
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -593,8 +789,25 @@ func (s *EntryService) BatchUnpublish(ctx context.Context, siteID uid.UID, ids [
 
 // ============ 辅助方法 ============
 
-// parseAndValidateValues 解析并验证字段值
-func (s *EntryService) parseAndValidateValues(ctx context.Context, fields []model.Field, entryID uid.UID, values map[string]interface{}) ([]model.EntryValue, error) {
+// parseAndValidateValues 解析并验证字段值。
+//
+// v1.8.0 的五处改动：
+//  1. 签名加 siteID（F12）：media 校验要做站点隔离（asset 必须属于当前站点）；
+//  2. media 走 validateMediaValue 校验 + **用归一化结果覆盖** entryValue.Value，
+//     保证落库形态唯一（`{"asset_ids":[…]}`），脏形态不进 DB；
+//  3. setAuxiliaryValue 的调用点移到 media/relation 校验之后 —— 这样 media 的
+//     text_value 拿到的是归一化后的第一个 id（relation 的语义不变：原始值首个 ref id）；
+//  4. **清空不产生 entry_values 行**（见下方 cleared 判定）：`contful_entry_values.value`
+//     是 JSONB NOT NULL（db/init_pg.sql），落 nil 会触发 SQLSTATE 23502 → 500。
+//     对齐 release-arch-v1.8.0 §2.1「未填 / 清空 → 值不存在（不写 entry_values 行）」；
+//  5. 字符串分支判 `jsonValue != nil`：用户输入的字面量 "null" 是**文本**，存成
+//     {"value":"null"}，既不是 NULL 行也不是把文案丢掉（`json.Unmarshal("null", &map)`
+//     返回 err == nil 但 map 是 typed nil —— 这是同一处 23502 的第二个入口）。
+//
+// 返回值可能为空切片（本次提交的字段全被清空）：调用方 CreateValues / newValuesMediaDeltas /
+// computeValuesHash 对空切片均已安全（分别是直接返回 / 返回 nil / 返回空对象哈希），
+// Update 路径的 DeleteValues 已先删旧值，因此「不写行」恰好等于「字段值被清掉」。
+func (s *EntryService) parseAndValidateValues(ctx context.Context, siteID uid.UID, fields []model.Field, entryID uid.UID, values map[string]interface{}) ([]model.EntryValue, error) {
 	result := make([]model.EntryValue, 0, len(values))
 
 	// 构建字段映射
@@ -615,36 +828,76 @@ func (s *EntryService) parseAndValidateValues(ctx context.Context, fields []mode
 			FieldID: field.ID,
 		}
 
+		// cleared 表示「该字段本次被清空」——最终不产生 entry_values 行。
+		// 两条清空路径：① value == nil（所有字段类型通用）② media 归一化结果为 nil
+		// （rawValue 为 nil / asset_ids 缺省或 null / 空数组）。
+		// ⚠️ cleared 只影响「是否落行」，**不影响** relation/media 校验：非法值该 400 还得 400，
+		// 所以下面的校验先跑完，再在末尾用 cleared 决定是否 append。
+		cleared := value == nil
+
 		// 设置 JSONB 值：直接存储原始值，不再包装为 { "value": ... }
-		if value == nil {
-			entryValue.Value = nil
-		} else if str, ok := value.(string); ok {
-			// 如果是 JSON 字符串，尝试解析后直接存储
-			var jsonValue map[string]interface{}
-			if err := json.Unmarshal([]byte(str), &jsonValue); err == nil {
-				entryValue.Value = jsonValue
-			} else {
-				// 无法解析为 JSON，包装为 JSONB
-				entryValue.Value = map[string]interface{}{"value": str}
-			}
-		} else {
-			// number/bool/array/object 等非 string 类型，包装为 JSONB
-			if v, ok := value.(map[string]interface{}); ok {
-				entryValue.Value = v
+		// value == nil 时保持 entryValue.Value = nil 且不产生行（见末尾 cleared 判定）。
+		if value != nil {
+			if str, ok := value.(string); ok {
+				// 如果是 JSON 字符串，尝试解析后直接存储。
+				// ⚠️ 必须判 `jsonValue != nil`：json.Unmarshal("null", &map) 返回 err == nil
+				// 但把 map 置为 typed nil —— 此时 Value 会是 JSONB(nil) → JSONB.Value() 返回
+				// SQL NULL → value JSONB NOT NULL 违约（23502 → 500）。
+				// 用户真的输入了 "null" 这四个字母时，按普通文本存 {"value":"null"}，不丢文案。
+				var jsonValue map[string]interface{}
+				if err := json.Unmarshal([]byte(str), &jsonValue); err == nil && jsonValue != nil {
+					entryValue.Value = jsonValue
+				} else {
+					// 无法解析为 JSON（含 JSON 字面量 null），包装为 JSONB
+					entryValue.Value = map[string]interface{}{"value": str}
+				}
+			} else if v, ok := value.(map[string]interface{}); ok {
+				// number/bool/array/object 等非 string 类型，object 直接落、其余包装为 JSONB
+				if v != nil {
+					entryValue.Value = v
+				}
 			} else {
 				entryValue.Value = map[string]interface{}{"value": value}
 			}
 		}
 
-		// 设置辅助列（用于索引和查询）
-		s.setAuxiliaryValue(&entryValue, &field, value)
-
-		// relation 类型值校验
+		// relation 类型值校验（失败 → *FieldValueError → 400，F8：原先是裸 error 变成 500）
 		if field.FieldType == "relation" {
 			if err := s.validateRelationValue(field, value); err != nil {
 				return nil, err
 			}
 		}
+
+		// media：校验 + 归一化覆盖（落库形态唯一，共享知识第 15 条）
+		auxValue := value
+		if field.FieldType == "media" {
+			normalized, err := s.validateMediaValue(ctx, siteID, field, value)
+			if err != nil {
+				return nil, err
+			}
+			if normalized == nil {
+				// 清空：不落行（value 是 NOT NULL），也不写 text_value
+				cleared = true
+				entryValue.Value = nil
+				auxValue = nil
+			} else {
+				entryValue.Value = model.JSONB(normalized)
+			}
+		}
+
+		// 清空 → 不 append（不写 entry_values 行）。放这里是因为必须晚于 relation/media 校验。
+		//
+		// `entryValue.Value == nil` 是防御性兜底（同一处 23502 的最后一道闸）：
+		// 正常输入不会走到（字符串分支已判 jsonValue != nil，所以 "null" 文案会存成
+		// {"value":"null"} 而不是被丢掉；其余分支要么包装成对象、要么置 cleared）；
+		// 只有进程内直接传 typed nil map 这类畸形入参会让 Value 停在 nil —— 那时
+		// 「不落行」优于「写 SQL NULL 撞 NOT NULL → 500」。
+		if cleared || entryValue.Value == nil {
+			continue
+		}
+
+		// 设置辅助列（用于索引和查询）—— 必须在 media/relation 校验与归一化之后
+		s.setAuxiliaryValue(&entryValue, &field, auxValue)
 
 		result = append(result, entryValue)
 	}
@@ -698,27 +951,42 @@ func (s *EntryService) setAuxiliaryValue(entryValue *model.EntryValue, field *mo
 				}
 			}
 		}
+	case "media":
+		// 存储第一个 asset id 到 text_value，用于检索/反查（对齐 relation 的既有做法）。
+		// 归一化后的值形态恒为 {"asset_ids":[…]}，P0 单选即 1 元素数组；
+		// ⚠️ media 不参与关键词搜索（要写进文档，F9-评审）。
+		if v, ok := value.(map[string]interface{}); ok {
+			if ids, ok := v["asset_ids"].([]interface{}); ok && len(ids) > 0 {
+				if id, ok := ids[0].(string); ok {
+					entryValue.TextValue = &id
+				}
+			}
+		}
 	}
 }
 
 // ============ Relation 字段方法 ============
 
-// validateRelationValue 校验 relation 字段值
+// validateRelationValue 校验 relation 字段值。
+//
+// v1.8.0（F8 / N-2）：所有失败一律返回 *FieldValueError（→ 400）。原先用裸 fmt.Errorf，
+// handler 认不出来会落到 500 —— 「用户把字符串塞给 relation 字段」本是入参问题，不该 500。
+// 文案保持原样（只把 "field X: " 前缀交给 FieldValueError.Error() 统一拼）。
 func (s *EntryService) validateRelationValue(field model.Field, rawValue interface{}) error {
 	// 从 field.Config 中提取 relation 配置
 	cfgMap, ok := field.Config["relation"]
 	if !ok {
-		return fmt.Errorf("field %s: relation config not found", field.Name)
+		return newFieldValueError(field.Name, "relation config not found")
 	}
 
 	cfgJSON, err := json.Marshal(cfgMap)
 	if err != nil {
-		return fmt.Errorf("field %s: failed to parse relation config", field.Name)
+		return newFieldValueError(field.Name, "failed to parse relation config")
 	}
 
 	var cfg RelationConfig
 	if err := json.Unmarshal(cfgJSON, &cfg); err != nil {
-		return fmt.Errorf("field %s: invalid relation config", field.Name)
+		return newFieldValueError(field.Name, "invalid relation config")
 	}
 
 	// 空值允许
@@ -728,7 +996,7 @@ func (s *EntryService) validateRelationValue(field model.Field, rawValue interfa
 
 	v, ok := rawValue.(map[string]interface{})
 	if !ok {
-		return fmt.Errorf("field %s: relation value must be an object with refs", field.Name)
+		return newFieldValueError(field.Name, "relation value must be an object with refs")
 	}
 
 	refsRaw, hasRefs := v["refs"]
@@ -738,7 +1006,7 @@ func (s *EntryService) validateRelationValue(field model.Field, rawValue interfa
 
 	refs, ok := refsRaw.([]interface{})
 	if !ok {
-		return fmt.Errorf("field %s: refs must be an array", field.Name)
+		return newFieldValueError(field.Name, "refs must be an array")
 	}
 
 	if len(refs) == 0 {
@@ -747,7 +1015,8 @@ func (s *EntryService) validateRelationValue(field model.Field, rawValue interfa
 
 	// 校验 multiple 限制
 	if !cfg.Multiple && len(refs) > 1 {
-		return fmt.Errorf("field %s: single select only accepts 1 ref, got %d", field.Name, len(refs))
+		return newFieldValueError(field.Name,
+			fmt.Sprintf("single select only accepts 1 ref, got %d", len(refs)))
 	}
 
 	// 构建允许的 schema 集合
@@ -759,25 +1028,39 @@ func (s *EntryService) validateRelationValue(field model.Field, rawValue interfa
 	for i, ref := range refs {
 		r, ok := ref.(map[string]interface{})
 		if !ok {
-			return fmt.Errorf("field %s: refs[%d] must be an object with schema and id", field.Name, i)
+			return newFieldValueError(field.Name,
+				fmt.Sprintf("refs[%d] must be an object with schema and id", i))
 		}
 
 		schema, _ := r["schema"].(string)
 		if schema == "" {
-			return fmt.Errorf("field %s: refs[%d].schema is required", field.Name, i)
+			return newFieldValueError(field.Name, fmt.Sprintf("refs[%d].schema is required", i))
 		}
 
 		if !allowedSchemas[schema] {
-			return fmt.Errorf("field %s: schema '%s' not allowed in refs[%d], allowed: %v", field.Name, schema, i, cfg.TargetSchemas)
+			return newFieldValueError(field.Name,
+				fmt.Sprintf("schema '%s' not allowed in refs[%d], allowed: %v", schema, i, cfg.TargetSchemas))
 		}
 
 		id, _ := r["id"].(string)
 		if id == "" {
-			return fmt.Errorf("field %s: refs[%d].id is required", field.Name, i)
+			return newFieldValueError(field.Name, fmt.Sprintf("refs[%d].id is required", i))
 		}
 	}
 
 	return nil
+}
+
+// adjustMediaUsedCounts 在 entry 事务内调整 asset 的 used_count（v1.8.0 U1：同一事务）。
+//
+// txRepo 必须是 WithTransaction 回调里的 tx 版本：assetRepo.WithTx(txRepo.Tx()) 复用同一个
+// *gorm.DB，因此「条目写入 + used_count 记账」要么都成功、要么都回滚，不会出现计数漂移。
+// assetRepo 未注入（nil）/ 无差值 → 直接返回，0 条 SQL。
+func (s *EntryService) adjustMediaUsedCounts(ctx context.Context, txRepo *repository.EntryRepository, deltas map[uid.UID]int) error {
+	if s == nil || s.assetRepo == nil || txRepo == nil || len(deltas) == 0 {
+		return nil
+	}
+	return s.assetRepo.WithTx(txRepo.Tx()).AdjustUsedCounts(ctx, deltas)
 }
 
 // GetOptions 获取关联字段可选条目列表
@@ -818,150 +1101,39 @@ func (s *EntryService) GetOptionsByIDs(ctx context.Context, siteID uid.UID, ids 
 	}, nil
 }
 
-// PopulateRelations 展开 relation 字段引用，获取被引用条目的基本信息
-// 返回 map[entryID]map[fieldName]resolvedEntries
-func (s *EntryService) PopulateRelations(ctx context.Context, entries []*model.Entry, populateFields []string) (map[string]map[string]interface{}, error) {
-	if len(entries) == 0 || len(populateFields) == 0 {
-		return nil, nil
-	}
-
-	// 构建需要 populate 的字段集合
-	populateSet := make(map[string]bool)
-	for _, f := range populateFields {
-		populateSet[f] = true
-	}
-
-	// 收集所有需要查询的 ref: map[entryID]map[refID]bool
-	type refKey struct {
-		Schema string
-		ID     string
-	}
-	entryRefs := make(map[string][]refKey)       // entryID -> refs for that entry
-	fieldRefMap := make(map[string]map[refKey][]string) // entryID -> refKey -> fieldNames
-	allRefs := make(map[refKey]bool)
-
-	for _, entry := range entries {
-		entryIDStr := entry.ID.String()
-		for _, ev := range entry.Values {
-			if ev.Field == nil {
-				continue
-			}
-			fieldName := ev.Field.Name
-			if !populateSet[fieldName] {
-				continue
-			}
-			if ev.Field.FieldType != "relation" {
-				continue
-			}
-
-			// 解析 value 中的 refs
-			refsRaw, ok := ev.Value["refs"]
-			if !ok {
-				continue
-			}
-			refs, ok := refsRaw.([]interface{})
-			if !ok {
-				continue
-			}
-
-			for _, r := range refs {
-				ref, ok := r.(map[string]interface{})
-				if !ok {
-					continue
-				}
-				schema, _ := ref["schema"].(string)
-				id, _ := ref["id"].(string)
-				if schema == "" || id == "" {
-					continue
-				}
-
-				rk := refKey{Schema: schema, ID: id}
-				allRefs[rk] = true
-				entryRefs[entryIDStr] = append(entryRefs[entryIDStr], rk)
-
-				if fieldRefMap[entryIDStr] == nil {
-					fieldRefMap[entryIDStr] = make(map[refKey][]string)
-				}
-				fieldRefMap[entryIDStr][rk] = append(fieldRefMap[entryIDStr][rk], fieldName)
-			}
-		}
-	}
-
-	if len(allRefs) == 0 {
-		return nil, nil
-	}
-
-	// 批量查询被引用的条目
-	refIDs := make([]string, 0, len(allRefs))
-	for rk := range allRefs {
-		refIDs = append(refIDs, rk.ID)
-	}
-
-	refEntries, err := s.entryRepo.GetByIDsWithValues(ctx, refIDs)
-	if err != nil {
-		return nil, fmt.Errorf("failed to fetch referenced entries: %w", err)
-	}
-
-	// 构建 refID -> entry 的映射
-	refEntryMap := make(map[string]*model.Entry)
-	for i := range refEntries {
-		refEntryMap[refEntries[i].ID.String()] = &refEntries[i]
-	}
-
-	// 构建返回结果: map[entryID]map[fieldName][]resolvedEntry
-	result := make(map[string]map[string]interface{})
-	for entryIDStr, refs := range entryRefs {
-		fieldResolved := make(map[string]interface{})
-		seen := make(map[string]map[string]bool) // fieldName -> entryID -> seen
-
-		for _, rk := range refs {
-			refEntry, ok := refEntryMap[rk.ID]
-			if !ok {
-				continue
-			}
-
-			fieldNames := fieldRefMap[entryIDStr][rk]
-			for _, fn := range fieldNames {
-				if seen[fn] == nil {
-					seen[fn] = make(map[string]bool)
-				}
-				if seen[fn][rk.ID] {
-					continue
-				}
-				seen[fn][rk.ID] = true
-
-				existing, _ := fieldResolved[fn].([]interface{})
-				fieldResolved[fn] = append(existing, refEntry.ToResponse())
-			}
-		}
-
-		if len(fieldResolved) > 0 {
-			result[entryIDStr] = fieldResolved
-		}
-	}
-
-	return result, nil
-}
-
-// applyRelationFilter 为查询添加 relation 反向过滤条件
-// 使用 PostgreSQL JSONB @> 操作符进行包含查询
-func applyRelationFilter(query *gorm.DB, fieldName string, refID string) *gorm.DB {
-	jsonbValue := fmt.Sprintf(`{"refs":[{"id":"%s"}]}`, refID)
-	return query.Where(`EXISTS (
-		SELECT 1 FROM contful_entry_values ev
-		JOIN contful_fields f ON f.id = ev.field_id
-		WHERE ev.entry_id = contful_entries.id
-		AND f.name = ? AND f.field_type = ?
-		AND ev.value @> ?::jsonb
-	)`, fieldName, "relation", jsonbValue)
-}
-
 // 错误定义
 var (
 	ErrEntryNotFound  = errors.New("entry not found")
 	ErrEntryReferenced = errors.New("entry is referenced by other entries")
+	// ErrInvalidFieldValue 字段值非法（v1.8.0，handler 映射 400，F8）
+	ErrInvalidFieldValue = errors.New("invalid field value")
 	// ErrContentSchemaNotFound 定义在 content_type.go 中
 )
+
+// FieldValueError 字段值非法（→ 400）。Field 是字段名，Reason 是可读原因。
+//
+// 用法：service 层任何「用户给的字段值不合法」的判定都用它（media 的 8 条规则、
+// relation 的既有校验），Error() 统一拼成 "field <name>: <reason>"，handler 直接透传文案
+// （US4：错误信息必须指明字段名）。
+type FieldValueError struct {
+	Field  string
+	Reason string
+}
+
+// Error 实现 error 接口
+func (e *FieldValueError) Error() string {
+	return fmt.Sprintf("field %s: %s", e.Field, e.Reason)
+}
+
+// Is 让 errors.Is(err, ErrInvalidFieldValue) 成立（handler 的 400 分支唯一依据）
+func (e *FieldValueError) Is(target error) bool {
+	return target == ErrInvalidFieldValue
+}
+
+// newFieldValueError 构造 *FieldValueError（集中一处，避免各处字段名/前缀拼写漂移）
+func newFieldValueError(fieldName, reason string) *FieldValueError {
+	return &FieldValueError{Field: fieldName, Reason: reason}
+}
 
 // ReferencedError 条目被引用错误（携带引用详情）
 type ReferencedError struct {

@@ -181,7 +181,9 @@
       "ipAddress": "IP Address",
       "userAgent": "User-Agent",
       "details": "Details",
-      "time": "Time"
+      "time": "Time",
+      "actor": "Субъект",
+      "actorUser": "Пользователь"
     },
     "category": {
       "auth": "Auth",
@@ -265,7 +267,14 @@
     "searchEntries": "Поиск записей...",
     "noMatch": "Совпадений не найдено",
     "selectedEntries": "Выбранные записи",
-    "relationHint": "Выберите записи для связи"
+    "relationHint": "Выберите записи для связи",
+    "mediaMultiple": "Множественные медиа",
+    "mediaMultipleHint": "Множественный выбор заработает в следующей версии; настройка сохраняется, но сейчас можно выбрать только один ресурс",
+    "mediaAssetTypes": "Разрешённые типы ресурсов",
+    "mediaAssetTypesHint": "Ничего не выбрано — разрешены все типы",
+    "mediaMaxCount": "Максимум",
+    "mediaMaxCountPlaceholder": "Только для множественного выбора",
+    "mediaMaxCountHint": "Только для множественного выбора; в этой версии — 1"
   },
   "fieldTypes": {
     "text": "Single-line Text",
@@ -336,7 +345,9 @@
     "clearSiteCacheConfirmBody": "This will clear all content cache for this site (all schemas). Continue?",
     "clearSiteCacheConfirm": "Confirm Clear",
     "clearSchemaCacheTitle": "Confirm schema cache clear",
-    "clearSchemaCacheBody": "This will clear the cache for \"{schema}\". Continue?"
+    "clearSchemaCacheBody": "This will clear the cache for \"{schema}\". Continue?",
+    "referencedBy": "Ссылаются на",
+    "noReferences": "Нет ссылок"
   },
   "media": {
     "title": "Media Library",
@@ -389,7 +400,35 @@
     "folders": "Folders",
     "allFiles": "All Files",
     "selectFolder": "Upload to",
-    "noFolder": "Root"
+    "noFolder": "Root",
+    "blockedTitle": "Невозможно удалить",
+    "blockedTip": "Следующие ресурсы всё ещё используются в контенте и не могут быть удалены:",
+    "blockedRefCount": "Ссылок: {count}",
+    "blockedFolderTip": "Ресурсов в этой папке, всё ещё используемых в контенте: {count} — удаление невозможно"
+  },
+  "mediaInput": {
+    "select": "Выбрать ресурс",
+    "change": "Заменить ресурс",
+    "remove": "Убрать",
+    "empty": "Ресурс не выбран",
+    "assetDeleted": "Ресурс удалён",
+    "notSupportedMultiple": "В этой версии поддерживается только одиночный выбор; множественный появится позже",
+    "assetTypes": {
+      "image": "Изображение",
+      "video": "Видео",
+      "audio": "Аудио",
+      "document": "Документ",
+      "file": "Файл"
+    }
+  },
+  "mediaPicker": {
+    "title": "Выбор медиаресурса",
+    "searchPlaceholder": "Поиск по названию ресурса...",
+    "noAssets": "В медиатеке нет ресурсов",
+    "empty": "Подходящих ресурсов нет",
+    "noPermission": "Нет доступа к медиатеке (требуется разрешение asset:read)",
+    "loadFailed": "Не удалось загрузить медиаресурсы",
+    "selectedCount": "Выбрано: {count}"
   },
   "users": {
     "title": "User Management",
@@ -538,7 +577,41 @@
     "exportMsg": "Click confirm to decrypt and display the full Token value.",
     "exportWarningDetail": "This Token will only be displayed once. Please save it securely!",
     "exportSuccess": "Token decrypted and displayed",
-    "lastUsedTime": "Last Used"
+    "lastUsedTime": "Last Used",
+    "scope": {
+      "read": {
+        "label": "Чтение контента",
+        "desc": "Чтение контента, моделей и медиафайлов"
+      },
+      "write_draft": {
+        "label": "Запись черновика",
+        "desc": "Создание и изменение записей, загрузка и изменение медиафайлов и папок"
+      },
+      "publish": {
+        "label": "Публикация",
+        "desc": "Публикация и снятие с публикации, разрешение правок опубликованных записей"
+      },
+      "delete": {
+        "label": "Удаление",
+        "desc": "Удаление записей, медиафайлов и папок (защита ссылок сохраняется)"
+      },
+      "schema_write": {
+        "label": "Изменение моделей",
+        "desc": "Создание, изменение и удаление моделей контента и полей"
+      }
+    },
+    "preset": {
+      "label": "Быстрые пресеты",
+      "readOnly": "Только чтение",
+      "automation": "Автоматизация",
+      "contentEditor": "Редактор контента"
+    },
+    "scopeAdvanced": "Расширенные права",
+    "scopeHighRisk": "Высокий риск",
+    "scopeHighRiskConfirm": "Это право высокого риска: после выдачи токен сможет выполнять необратимые действия. Продолжить?",
+    "scopeReadImplied": "Права на запись уже включают чтение",
+    "scopeInactive": "Срок действия токена истёк или он отозван. Перегенерируйте его и войдите заново.",
+    "scopeEmpty": "Выберите хотя бы одну область прав"
   },
   "settings": {
     "title": "Settings",

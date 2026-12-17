@@ -265,6 +265,9 @@ CREATE TABLE CONTFUL_ENT.contful_tokens (
     last_used_time TIMESTAMP,
     last_used_ip VARCHAR2(45),
     created_by VARCHAR2(36),
+    -- v1.9 权限范围：read|write_draft|publish|delete|schema_write（写类自动含 read）
+    -- 达梦无 JSONB，用 CLOB 存 JSON 数组；列默认值即回填（存量行立刻可读为 ["read"]）
+    scopes CLOB DEFAULT '["read"]',
     created_time TIMESTAMP DEFAULT SYSTIMESTAMP,
     updated_time TIMESTAMP DEFAULT SYSTIMESTAMP,
     deleted_time TIMESTAMP,
@@ -289,12 +292,17 @@ CREATE TABLE CONTFUL_ENT.contful_audit_logs (
     ip_address VARCHAR2(45),
     user_agent CLOB,
     data_signature VARCHAR2(255),
+    -- v1.9 操作主体：user=人（user_id 有值）/ token=API Token（actor_id = tokens.id，user_id 为责任人）
+    actor_type VARCHAR2(16) DEFAULT 'user' NOT NULL,
+    actor_id VARCHAR2(36),
     created_time TIMESTAMP DEFAULT SYSTIMESTAMP,
     CONSTRAINT pk_audit_logs PRIMARY KEY (id)
 );
 CREATE INDEX idx_audit_logs_category ON CONTFUL_ENT.contful_audit_logs(category, created_time);
 CREATE INDEX idx_audit_logs_level ON CONTFUL_ENT.contful_audit_logs(level, created_time);
 CREATE INDEX idx_audit_logs_user ON CONTFUL_ENT.contful_audit_logs(user_id);
+-- v1.9：按操作主体查审计（actor_type + actor_id）
+CREATE INDEX idx_audit_actor ON CONTFUL_ENT.contful_audit_logs(actor_type, actor_id);
 
 -- =============================================================================
 -- 12. 系统角色

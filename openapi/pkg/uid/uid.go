@@ -10,6 +10,7 @@ type UID = uid.UID
 var (
 	New       = uid.New
 	Parse     = uid.Parse
+	MustParse = uid.MustParse
 	Nil       = uid.Nil
 	SetDBType = uid.SetDBType
 	GenUUID   = uid.GenUUID

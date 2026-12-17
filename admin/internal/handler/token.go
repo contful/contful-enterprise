@@ -89,6 +89,11 @@ func (h *APITokenHandler) Create(c *gin.Context) {
 
 	token, fullToken, err := h.tokenService.Create(c.Request.Context(), siteID, userID, &req)
 	if err != nil {
+		// 入参非法（scope 未知值 / 空数组、expires_in_days 为负）是客户端错误 → 400，不是 500
+		if model.IsScopeError(err) || errors.Is(err, model.ErrInvalidExpiresInDays) {
+			c.JSON(http.StatusBadRequest, model.NewErrorResponse(model.CodeBadRequest, err.Error()))
+			return
+		}
 		c.JSON(http.StatusInternalServerError, model.NewErrorResponse(model.CodeInternalError, err.Error()))
 		return
 	}
@@ -176,6 +181,11 @@ func (h *APITokenHandler) Update(c *gin.Context) {
 
 	token, err := h.tokenService.Update(c.Request.Context(), id, &req)
 	if err != nil {
+		// 入参非法（scope 未知值 / 空数组、expires_in_days 为负）是客户端错误 → 400，不是 500
+		if model.IsScopeError(err) || errors.Is(err, model.ErrInvalidExpiresInDays) {
+			c.JSON(http.StatusBadRequest, model.NewErrorResponse(model.CodeBadRequest, err.Error()))
+			return
+		}
 		c.JSON(http.StatusInternalServerError, model.NewErrorResponse(model.CodeInternalError, err.Error()))
 		return
 	}

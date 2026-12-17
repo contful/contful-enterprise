@@ -29,6 +29,13 @@ type EntryUpdate struct {
 	// Status 非法值由 binding 的 oneof 拦在 handler 层（400），
 	// 避免任意字符串落到 PG 的 entry_status 枚举上变成 500。
 	Status         *EntryStatus           `json:"status" binding:"omitempty,oneof=draft published archived"`
+	// Values 字段值的**全量替换**。
+	//
+	// ⚠️ nil 与空 map 是两种不同语义（v1.9.1 ⑤）：
+	//   - JSON 里没有 values 键 → nil → **不动**字段值；
+	//   - JSON 里 `"values": {}` → 非 nil 的空 map → **清空**该条目的全部字段值。
+	// encoding/json 对 `{}` 会分配一个非 nil 的空 map，所以这一区分天然成立
+	// （entry_dto_test.go::TestEntryUpdateValuesNilVsEmpty 钉住它）。
 	Values         map[string]interface{} `json:"values"`
 	SEOTitle       *string                `json:"seo_title" binding:"omitempty,max=255"`
 	SEODescription *string                `json:"seo_description" binding:"omitempty,max=5000"`
@@ -66,6 +73,9 @@ type EntryResponse struct {
 	CreatedTime    time.Time                `json:"created_time"`
 	UpdatedTime    time.Time                `json:"updated_time"`
 	Values         map[string]interface{}   `json:"values,omitempty"`
+	// Resolved populate 结果：map[fieldName][]EntryOptionItem
+	// 契约：元素是 options 接口同款的摘要（id/schema_id/schema_name/title/updated_at），
+	// **不是**完整 EntryResponse（v1.7.0 起收窄）。omitempty 保证不传 populate 时该键不出现。
 	Resolved       map[string]interface{}   `json:"_resolved,omitempty"`
 	ContentSchema    *ContentSchemaResponse     `json:"content_schema,omitempty"`
 }
@@ -95,6 +105,10 @@ type EntryListFilter struct {
 	SortField       string            `json:"sort_field"`       // 排序字段
 	SortOrder       string            `json:"sort_order"`       // 排序方向: asc, desc
 	RelationFilters map[string]string `json:"-"`                // relation 反向过滤: map[field_name]ref_id
+	// WithValues 仅当请求带 ?populate= 时置 true：
+	// ListBySite 需要 Values(+Field) 才能展开 relation；不加时保持 v1.6.11 的 SQL 数不变。
+	// 内部开关，绝不出现在任何对外契约（json:"-"）。
+	WithValues bool `json:"-"`
 }
 
 // ToResponse 转换为响应
