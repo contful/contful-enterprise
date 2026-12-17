@@ -181,7 +181,9 @@
       "ipAddress": "IP Address",
       "userAgent": "User-Agent",
       "details": "Details",
-      "time": "Time"
+      "time": "Time",
+      "actor": "Sujet",
+      "actorUser": "Utilisateur"
     },
     "category": {
       "auth": "Auth",
@@ -265,7 +267,14 @@
     "searchEntries": "Rechercher des entrées...",
     "noMatch": "Aucun résultat",
     "selectedEntries": "Entrées sélectionnées",
-    "relationHint": "Choisissez les entrées à lier"
+    "relationHint": "Choisissez les entrées à lier",
+    "mediaMultiple": "Média multiple",
+    "mediaMultipleHint": "La sélection multiple prendra effet dans une version ultérieure ; le réglage est enregistré mais une seule ressource peut être choisie pour le moment",
+    "mediaAssetTypes": "Types de ressources autorisés",
+    "mediaAssetTypesHint": "Ne rien cocher pour autoriser tous les types",
+    "mediaMaxCount": "Nombre maximum",
+    "mediaMaxCountPlaceholder": "Uniquement pour la sélection multiple",
+    "mediaMaxCountHint": "Uniquement pour la sélection multiple ; fixé à 1 dans cette version"
   },
   "fieldTypes": {
     "text": "Single-line Text",
@@ -336,7 +345,9 @@
     "clearSiteCacheConfirmBody": "Tout le cache de contenu de ce site (tous les schémas) sera vidé. Continuer ?",
     "clearSiteCacheConfirm": "Confirmer le vidage",
     "clearSchemaCacheTitle": "Confirmer le vidage du cache du schéma",
-    "clearSchemaCacheBody": "Le cache de contenu de « {schema} » sera vidé. Continuer ?"
+    "clearSchemaCacheBody": "Le cache de contenu de « {schema} » sera vidé. Continuer ?",
+    "referencedBy": "Référencé par",
+    "noReferences": "Aucune référence"
   },
   "media": {
     "title": "Media Library",
@@ -389,7 +400,35 @@
     "folders": "Folders",
     "allFiles": "All Files",
     "selectFolder": "Upload to",
-    "noFolder": "Root"
+    "noFolder": "Root",
+    "blockedTitle": "Suppression impossible",
+    "blockedTip": "Les ressources suivantes sont encore référencées par du contenu et ne peuvent pas être supprimées :",
+    "blockedRefCount": "{count} références",
+    "blockedFolderTip": "{count} ressources de ce dossier sont encore référencées par du contenu et ne peuvent pas être supprimées"
+  },
+  "mediaInput": {
+    "select": "Choisir une ressource",
+    "change": "Changer de ressource",
+    "remove": "Retirer",
+    "empty": "Aucune ressource sélectionnée",
+    "assetDeleted": "Ressource supprimée",
+    "notSupportedMultiple": "Cette version ne prend en charge que la sélection unique ; la sélection multiple arrivera plus tard",
+    "assetTypes": {
+      "image": "Image",
+      "video": "Vidéo",
+      "audio": "Audio",
+      "document": "Document",
+      "file": "Fichier"
+    }
+  },
+  "mediaPicker": {
+    "title": "Choisir une ressource média",
+    "searchPlaceholder": "Rechercher un nom de ressource...",
+    "noAssets": "Aucune ressource dans la médiathèque",
+    "empty": "Aucune ressource correspondante",
+    "noPermission": "Accès refusé à la médiathèque (autorisation asset:read requise)",
+    "loadFailed": "Échec du chargement des ressources média",
+    "selectedCount": "{count} sélectionné(s)"
   },
   "users": {
     "title": "User Management",
@@ -538,7 +577,41 @@
     "exportMsg": "Click confirm to decrypt and display the full Token value.",
     "exportWarningDetail": "This Token will only be displayed once. Please save it securely!",
     "exportSuccess": "Token decrypted and displayed",
-    "lastUsedTime": "Last Used"
+    "lastUsedTime": "Last Used",
+    "scope": {
+      "read": {
+        "label": "Lire le contenu",
+        "desc": "Lire le contenu, les modèles et les médias"
+      },
+      "write_draft": {
+        "label": "Écrire un brouillon",
+        "desc": "Créer et modifier des entrées, téléverser et modifier des médias et des dossiers"
+      },
+      "publish": {
+        "label": "Publier",
+        "desc": "Publier et dépublier des entrées, et autoriser les modifications au-delà de la publication"
+      },
+      "delete": {
+        "label": "Supprimer",
+        "desc": "Supprimer des entrées, des médias et des dossiers (la protection des références reste active)"
+      },
+      "schema_write": {
+        "label": "Modifier les modèles",
+        "desc": "Créer, modifier et supprimer des modèles de contenu et des champs"
+      }
+    },
+    "preset": {
+      "label": "Préréglages rapides",
+      "readOnly": "Lecture seule",
+      "automation": "Automatisation",
+      "contentEditor": "Éditeur de contenu"
+    },
+    "scopeAdvanced": "Autorisations avancées",
+    "scopeHighRisk": "Risque élevé",
+    "scopeHighRiskConfirm": "Autorisation à risque élevé : le jeton pourra effectuer des actions irréversibles. Continuer ?",
+    "scopeReadImplied": "Les autorisations d'écriture incluent déjà la lecture",
+    "scopeInactive": "Ce jeton n'est plus valide. Régénérez-le et réauthentifiez-vous pour continuer.",
+    "scopeEmpty": "Sélectionnez au moins une autorisation"
   },
   "settings": {
     "title": "Settings",

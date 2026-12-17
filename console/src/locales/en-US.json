@@ -181,7 +181,9 @@
       "ipAddress": "IP Address",
       "userAgent": "User-Agent",
       "details": "Details",
-      "time": "Time"
+      "time": "Time",
+      "actor": "Principal",
+      "actorUser": "User"
     },
     "category": {
       "auth": "Auth",
@@ -324,7 +326,14 @@
     "searchEntries": "Search entries...",
     "noMatch": "No matches found",
     "selectedEntries": "Selected Entries",
-    "relationHint": "Choose the entries to link"
+    "relationHint": "Choose the entries to link",
+    "mediaMultiple": "Multiple media",
+    "mediaMultipleHint": "Multi-select takes effect in a later version; the setting is stored but only one asset can be chosen for now",
+    "mediaAssetTypes": "Allowed asset types",
+    "mediaAssetTypesHint": "Leave unchecked to allow all types",
+    "mediaMaxCount": "Max count",
+    "mediaMaxCountPlaceholder": "Only applies to multi-select",
+    "mediaMaxCountHint": "Only applies to multi-select; fixed to 1 in this version"
   },
   "fieldTypes": {
     "text": "Single-line Text",
@@ -395,7 +404,9 @@
     "clearSiteCacheConfirmBody": "This will clear all content cache for this site (all schemas). Continue?",
     "clearSiteCacheConfirm": "Confirm Clear",
     "clearSchemaCacheTitle": "Confirm schema cache clear",
-    "clearSchemaCacheBody": "This will clear the cache for \"{schema}\". Continue?"
+    "clearSchemaCacheBody": "This will clear the cache for \"{schema}\". Continue?",
+    "referencedBy": "Referenced by",
+    "noReferences": "No references"
   },
   "media": {
     "title": "Media Library",
@@ -448,7 +459,35 @@
     "folders": "Folders",
     "allFiles": "All Files",
     "selectFolder": "Upload to",
-    "noFolder": "Root"
+    "noFolder": "Root",
+    "blockedTitle": "Cannot delete",
+    "blockedTip": "The following assets are still referenced by content and cannot be deleted:",
+    "blockedRefCount": "{count} references",
+    "blockedFolderTip": "{count} assets in this folder are still referenced by content and cannot be deleted"
+  },
+  "mediaInput": {
+    "select": "Select asset",
+    "change": "Change asset",
+    "remove": "Remove",
+    "empty": "No asset selected",
+    "assetDeleted": "Asset deleted",
+    "notSupportedMultiple": "This version only supports single-select media; multi-select is coming later",
+    "assetTypes": {
+      "image": "Image",
+      "video": "Video",
+      "audio": "Audio",
+      "document": "Document",
+      "file": "File"
+    }
+  },
+  "mediaPicker": {
+    "title": "Select media asset",
+    "searchPlaceholder": "Search asset name...",
+    "noAssets": "No assets in the media library",
+    "empty": "No matching assets",
+    "noPermission": "No access to the media library (asset:read permission required)",
+    "loadFailed": "Failed to load media assets",
+    "selectedCount": "{count} selected"
   },
   "users": {
     "title": "User Management",
@@ -597,7 +636,41 @@
     "exportMsg": "Click confirm to decrypt and display the full Token value.",
     "exportWarningDetail": "This Token will only be displayed once. Please save it securely!",
     "exportSuccess": "Token decrypted and displayed",
-    "lastUsedTime": "Last Used"
+    "lastUsedTime": "Last Used",
+    "scope": {
+      "read": {
+        "label": "Read content",
+        "desc": "Read content, schemas and assets"
+      },
+      "write_draft": {
+        "label": "Write draft",
+        "desc": "Create and edit entries, upload and edit assets and folders"
+      },
+      "publish": {
+        "label": "Publish",
+        "desc": "Publish and unpublish entries, and allow edits past the publish boundary"
+      },
+      "delete": {
+        "label": "Delete",
+        "desc": "Delete entries, assets and folders (still protected by reference checks)"
+      },
+      "schema_write": {
+        "label": "Edit schemas",
+        "desc": "Create, edit and delete content schemas and fields"
+      }
+    },
+    "preset": {
+      "label": "Quick presets",
+      "readOnly": "Read only",
+      "automation": "Automation",
+      "contentEditor": "Content editor"
+    },
+    "scopeAdvanced": "Advanced permissions",
+    "scopeHighRisk": "High risk",
+    "scopeHighRiskConfirm": "This permission is high risk: once granted the token can perform irreversible actions. Continue?",
+    "scopeReadImplied": "Write permissions already include read",
+    "scopeInactive": "This token is inactive. Regenerate it and re-sign to continue.",
+    "scopeEmpty": "Select at least one scope"
   },
   "settings": {
     "title": "Settings",

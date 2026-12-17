@@ -47,6 +47,18 @@ func Parse(s string) (UID, error) {
 	return UID(u), err
 }
 
+// MustParse 解析字符串为 UID，失败时 panic。
+//
+// 语义与 github.com/google/uuid.MustParse 一致，供测试与静态常量场景使用
+// （v1.9 合并时上游测试代码里的 uuid.MustParse 统一收敛到这里）。
+func MustParse(s string) UID {
+	u, err := Parse(s)
+	if err != nil {
+		panic(fmt.Sprintf("uid: invalid UUID: %s", s))
+	}
+	return u
+}
+
 var Nil = UID(uuid.Nil)
 
 func (u UID) String() string   { return uuid.UUID(u).String() }

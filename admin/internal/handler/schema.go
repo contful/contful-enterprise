@@ -59,8 +59,8 @@ func (h *SchemaHandler) Create(c *gin.Context) {
 	// 获取站点 ID（从上下文中）
 	siteID := middleware.GetSiteID(c)
 
-	// 获取用户 ID
-	userID, _ := middleware.GetUserID(c)
+	// 获取责任人 ID（v1.9：JWT→claims.UserID；Token→token.created_by，可 nil）
+	userID := middleware.GetActorUserID(c)
 
 	resp, err := h.csService.Create(c.Request.Context(), siteID, userID, &req)
 	if err != nil {
@@ -299,6 +299,9 @@ func (h *SchemaHandler) handleError(c *gin.Context, err error) {
 		middleware.BadRequest(c, "invalid slug format: must be lowercase letters, numbers, and hyphens")
 	case errors.Is(err, service.ErrCannotChangeKind):
 		middleware.BadRequest(c, "cannot change content type kind after creation")
+	case errors.Is(err, service.ErrInvalidFieldType):
+		// v1.8.0：password 已从白名单移除；DTO 的 oneof 是主闸门，这里兜住服务层拒绝
+		middleware.BadRequest(c, err.Error())
 	default:
 		middleware.InternalError(c, err.Error())
 	}

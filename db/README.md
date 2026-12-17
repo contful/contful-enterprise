@@ -8,9 +8,12 @@ db/
 ├── init_ent_pg.sql           # 企业版 PostgreSQL 增量
 ├── init_dm.sql               # 社区版达梦 DM8 基础初始化
 ├── init_ent_dm.sql           # 企业版达梦 DM8 增量
+├── upgrade_v1.7.0_gin_index.sql        # v1.7.0 gin 索引（PG 增量）
+├── upgrade_v1.9.0_token_scopes.sql     # v1.9.0 Token scopes + 审计 actor（PG 增量）
 ├── upgrade/                  # 升级脚本目录
 │   ├── upgrade_v1.4.0_webhook_pg.sql   # v1.4.0 Webhook PG 升级
-│   └── upgrade_v1.4.0_webhook_dm.sql   # v1.4.0 Webhook DM 升级
+│   ├── upgrade_v1.4.0_webhook_dm.sql   # v1.4.0 Webhook DM 升级
+│   └── upgrade_v1.9.0_token_scopes_dm.sql  # v1.9.0 Token scopes + 审计 actor（DM 增量，PG 版在 db/ 根目录）
 └── README.md
 ```
 

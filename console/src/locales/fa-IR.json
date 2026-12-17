@@ -181,7 +181,9 @@
       "ipAddress": "IP Address",
       "userAgent": "User-Agent",
       "details": "Details",
-      "time": "Time"
+      "time": "Time",
+      "actor": "سوژه",
+      "actorUser": "کاربر"
     },
     "category": {
       "auth": "Auth",
@@ -265,7 +267,14 @@
     "searchEntries": "جستجوی ورودی‌ها...",
     "noMatch": "نتیجه‌ای یافت نشد",
     "selectedEntries": "ورودی‌های انتخاب‌شده",
-    "relationHint": "ورودی‌هایی را که می‌خواهید پیوند دهید انتخاب کنید"
+    "relationHint": "ورودی‌هایی را که می‌خواهید پیوند دهید انتخاب کنید",
+    "mediaMultiple": "رسانه چندگانه",
+    "mediaMultipleHint": "انتخاب چندتایی در نسخه‌های بعدی فعال می‌شود؛ تنظیم ذخیره می‌شود اما فعلاً فقط یک دارایی قابل انتخاب است",
+    "mediaAssetTypes": "انواع مجاز دارایی",
+    "mediaAssetTypesHint": "بدون انتخاب یعنی همه انواع مجاز است",
+    "mediaMaxCount": "حداکثر تعداد",
+    "mediaMaxCountPlaceholder": "فقط برای انتخاب چندتایی",
+    "mediaMaxCountHint": "فقط برای انتخاب چندتایی؛ در این نسخه ۱ است"
   },
   "fieldTypes": {
     "text": "Single-line Text",
@@ -336,7 +345,9 @@
     "clearSiteCacheConfirmBody": "This will clear all content cache for this site (all schemas). Continue?",
     "clearSiteCacheConfirm": "Confirm Clear",
     "clearSchemaCacheTitle": "Confirm schema cache clear",
-    "clearSchemaCacheBody": "This will clear the cache for \"{schema}\". Continue?"
+    "clearSchemaCacheBody": "This will clear the cache for \"{schema}\". Continue?",
+    "referencedBy": "ارجاع‌شده توسط",
+    "noReferences": "بدون ارجاع"
   },
   "media": {
     "title": "Media Library",
@@ -389,7 +400,35 @@
     "folders": "Folders",
     "allFiles": "All Files",
     "selectFolder": "Upload to",
-    "noFolder": "Root"
+    "noFolder": "Root",
+    "blockedTitle": "امکان حذف وجود ندارد",
+    "blockedTip": "رسانه‌های زیر هنوز در محتوا ارجاع داده شده‌اند و قابل حذف نیستند:",
+    "blockedRefCount": "{count} ارجاع",
+    "blockedFolderTip": "{count} رسانه در این پوشه هنوز در محتوا ارجاع داده شده‌اند و قابل حذف نیستند"
+  },
+  "mediaInput": {
+    "select": "انتخاب دارایی",
+    "change": "تغییر دارایی",
+    "remove": "حذف",
+    "empty": "هیچ دارایی انتخاب نشده است",
+    "assetDeleted": "دارایی حذف شده است",
+    "notSupportedMultiple": "این نسخه فقط از انتخاب تکی پشتیبانی می‌کند؛ انتخاب چندتایی در نسخه‌های بعدی ارائه می‌شود",
+    "assetTypes": {
+      "image": "تصویر",
+      "video": "ویدیو",
+      "audio": "صدا",
+      "document": "سند",
+      "file": "فایل"
+    }
+  },
+  "mediaPicker": {
+    "title": "انتخاب دارایی رسانه",
+    "searchPlaceholder": "جستجوی نام دارایی...",
+    "noAssets": "کتابخانه رسانه خالی است",
+    "empty": "دارایی مطابقی یافت نشد",
+    "noPermission": "دسترسی به کتابخانه رسانه مجاز نیست (مجوز asset:read لازم است)",
+    "loadFailed": "بارگذاری دارایی‌های رسانه ناموفق بود",
+    "selectedCount": "{count} مورد انتخاب شده"
   },
   "users": {
     "title": "User Management",
@@ -538,7 +577,41 @@
     "exportMsg": "Click confirm to decrypt and display the full Token value.",
     "exportWarningDetail": "This Token will only be displayed once. Please save it securely!",
     "exportSuccess": "Token decrypted and displayed",
-    "lastUsedTime": "Last Used"
+    "lastUsedTime": "Last Used",
+    "scope": {
+      "read": {
+        "label": "خواندن محتوا",
+        "desc": "خواندن محتوا، مدل‌ها و رسانه‌ها"
+      },
+      "write_draft": {
+        "label": "نوشتن پیش‌نویس",
+        "desc": "ایجاد و ویرایش ورودی‌ها، بارگذاری و ویرایش رسانه‌ها و پوشه‌ها"
+      },
+      "publish": {
+        "label": "انتشار",
+        "desc": "انتشار و لغو انتشار ورودی‌ها و مجاز بودن ویرایش ورودی‌های منتشرشده"
+      },
+      "delete": {
+        "label": "حذف",
+        "desc": "حذف ورودی‌ها، رسانه‌ها و پوشه‌ها (محافظت ارجاع‌ها برقرار است)"
+      },
+      "schema_write": {
+        "label": "ویرایش مدل محتوا",
+        "desc": "ایجاد، ویرایش و حذف مدل‌های محتوا و فیلدها"
+      }
+    },
+    "preset": {
+      "label": "پیش‌تنظیم‌های سریع",
+      "readOnly": "فقط خواندنی",
+      "automation": "خودکارسازی",
+      "contentEditor": "ویرایشگر محتوا"
+    },
+    "scopeAdvanced": "مجوزهای پیشرفته",
+    "scopeHighRisk": "پرخطر",
+    "scopeHighRiskConfirm": "این مجوز پرخطر است: پس از اعطا، این توکن می‌تواند عملیات بازگشت‌ناپذیر انجام دهد. ادامه می‌دهید؟",
+    "scopeReadImplied": "مجوزهای نوشتن از قبل شامل خواندن هستند",
+    "scopeInactive": "این توکن نامعتبر است. آن را بازتولید کرده و دوباره وارد شوید.",
+    "scopeEmpty": "دست‌کم یک محدوده مجوز انتخاب کنید"
   },
   "settings": {
     "title": "Settings",

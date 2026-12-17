@@ -23,12 +23,12 @@ import (
 	"github.com/contful/contful/admin/internal/audit"
 	"github.com/contful/contful/admin/internal/cmd"
 	"github.com/contful/contful/admin/internal/config"
+	"github.com/contful/contful/admin/internal/crypto"
 	"github.com/contful/contful/admin/internal/database"
 	"github.com/contful/contful/admin/internal/handler"
 	lic "github.com/contful/contful/admin/internal/license"
-	"github.com/contful/contful/admin/internal/middleware"
-	"github.com/contful/contful/admin/internal/crypto"
 	"github.com/contful/contful/admin/internal/metrics"
+	"github.com/contful/contful/admin/internal/middleware"
 	"github.com/contful/contful/admin/internal/repository"
 	"github.com/contful/contful/admin/internal/service"
 	"github.com/contful/contful/admin/internal/storage"
@@ -200,7 +200,7 @@ func runServer() {
 	authService := service.NewAuthService(userRepo, siteRepo, systemConfigRepo, auditRepo, redisClient, cfg.JWT.Secret, configService)
 	siteService := service.NewSiteService(db, siteRepo)
 	schemaService := service.NewSchemaService(schemaRepo, fieldRepo, logger)
-	entryService := service.NewEntryService(entryRepo, schemaRepo, fieldRepo)
+	entryService := service.NewEntryService(entryRepo, schemaRepo, fieldRepo, assetRepo)
 	scheduleService := service.NewScheduleService(db, entryRepo, logger)
 	tokenService := service.NewAPITokenService(tokenRepo, crypter)
 	cacheService := service.NewCacheService(redisClient)
@@ -280,12 +280,12 @@ func runServer() {
 	userHandler := handler.NewUserHandler(userService, auditService)
 	siteHandler := handler.NewSiteHandler(siteService, auditService)
 	schemaHandler := handler.NewSchemaHandler(schemaService)
-	entryHandler := handler.NewEntryHandler(entryService, configService, rbacService, auditService)
+	entryHandler := handler.NewEntryHandler(entryService, configService, rbacService, auditService, cacheService)
 	scheduleHandler := handler.NewScheduleHandler(scheduleService)
 	metricsHandler := metrics.NewHandler(db)
 	assetHandler := handler.NewAssetHandler(assetService)
 	tokenHandler := handler.NewAPITokenHandler(tokenService, auditService)
-		integrityHandler := handler.NewIntegrityHandler(entryRepo, assetRepo, auditRepo, configService)
+	integrityHandler := handler.NewIntegrityHandler(entryRepo, assetRepo, auditRepo, configService)
 	cacheHandler := handler.NewCacheHandler(cacheService)
 	systemRoleHandler := handler.NewSystemRoleHandler(rbacService, auditService)
 	systemConfigHandler := handler.NewSystemConfigHandler(systemConfigRepo, rbacService, auditService)
@@ -313,14 +313,23 @@ func runServer() {
 	r.Use(gin.Recovery())
 	r.Use(metrics.Middleware()) // HTTP metrics (enterprise)
 
-	// 注入 DataSigner + Hasher 到请求 context（供 GORM callback 使用）
+	// 注入 Hasher 到请求 context（供 GORM callback 按 crypto_mode 选哈希函数）
+	//
+	// v1.9.2（H1）：Hasher 的注入**与 DataSigner 解耦**。原本它套在「dataSigner.IsEnabled()」
+	// 里，于是「全局签名密钥不可用 + crypto_mode=sm」时写侧回退 SHA-256，而读侧
+	// （handler/integrity.go 的 integrityAlg）按 sm 判 HMAC-SM3 → 两边又对不上。
+	// 现在写侧只要 GetCryptoProvider() 可用就注入，与读侧判定严格对齐。
+	if auditHasher != nil {
+		r.Use(func(c *gin.Context) {
+			c.Request = c.Request.WithContext(audit.WithHasher(c.Request.Context(), auditHasher))
+			c.Next()
+		})
+	}
+
+	// 注入 DataSigner 到请求 context（供 GORM callback 给 system_users / schemas 签名）
 	if dataSigner != nil && dataSigner.IsEnabled() {
 		r.Use(func(c *gin.Context) {
-			ctx := audit.WithSigner(c.Request.Context(), dataSigner)
-			if auditHasher != nil {
-				ctx = audit.WithHasher(ctx, auditHasher)
-			}
-			c.Request = c.Request.WithContext(ctx)
+			c.Request = c.Request.WithContext(audit.WithSigner(c.Request.Context(), dataSigner))
 			c.Next()
 		})
 	}
@@ -369,17 +378,17 @@ func runServer() {
 			// MFA 登录步骤 2（无需 JWT，但受限流保护）
 			auth.POST("/mfa/verify", mfaHandler.Verify)
 			auth.POST("/mfa/recover", mfaHandler.Recover)
-	}
+		}
 
-	// ─── 系统配置（公开，无需认证，登录/注册页使用）─────────
-	// 注意：必须在 protected 组之前注册，避免 :key 通配符路由冲突
-	api.GET("/system/config/site", systemConfigHandler.GetSiteConfig)
-	api.GET("/system/config/public", systemConfigHandler.GetPublicConfig)
+		// ─── 系统配置（公开，无需认证，登录/注册页使用）─────────
+		// 注意：必须在 protected 组之前注册，避免 :key 通配符路由冲突
+		api.GET("/system/config/site", systemConfigHandler.GetSiteConfig)
+		api.GET("/system/config/public", systemConfigHandler.GetPublicConfig)
 
-	// 需要认证的路由
-	protected := api.Group("")
-	protected.Use(middleware.JWTAuth(authHandler))
-	{
+		// 需要认证的路由
+		protected := api.Group("")
+		protected.Use(middleware.JWTAuth(authHandler))
+		{
 			// 认证相关
 			protected.POST("/auth/logout", authHandler.Logout)
 
@@ -389,24 +398,24 @@ func runServer() {
 			protected.POST("/auth/mfa/disable", mfaHandler.Disable)
 
 			// 站点管理
-		protected.GET("/sites/mine",
-			middleware.RequirePermission(rbacService, "sites:read"),
-			siteHandler.MySites)
-		protected.GET("/sites",
-			middleware.RequirePermission(rbacService, "sites:read"),
-			siteHandler.List)
-		protected.POST("/sites",
-			middleware.RequirePermission(rbacService, "sites:write"),
-			siteHandler.Create)
-		protected.GET("/sites/:id",
-			middleware.RequirePermission(rbacService, "sites:read"),
-			siteHandler.Get)
-		protected.PUT("/sites/:id",
-			middleware.RequirePermission(rbacService, "sites:write"),
-			siteHandler.Update)
-		protected.DELETE("/sites/:id",
-			middleware.RequirePermission(rbacService, "sites:delete"),
-			siteHandler.Delete)
+			protected.GET("/sites/mine",
+				middleware.RequirePermission(rbacService, "sites:read"),
+				siteHandler.MySites)
+			protected.GET("/sites",
+				middleware.RequirePermission(rbacService, "sites:read"),
+				siteHandler.List)
+			protected.POST("/sites",
+				middleware.RequirePermission(rbacService, "sites:write"),
+				siteHandler.Create)
+			protected.GET("/sites/:id",
+				middleware.RequirePermission(rbacService, "sites:read"),
+				siteHandler.Get)
+			protected.PUT("/sites/:id",
+				middleware.RequirePermission(rbacService, "sites:write"),
+				siteHandler.Update)
+			protected.DELETE("/sites/:id",
+				middleware.RequirePermission(rbacService, "sites:delete"),
+				siteHandler.Delete)
 
 			// 用户管理
 			protected.GET("/users/me", authHandler.Me)
@@ -455,139 +464,6 @@ func runServer() {
 			protected.DELETE("/users/:id/roles/:roleId",
 				middleware.RequirePermission(rbacService, "roles:write"),
 				systemRoleHandler.RemoveUserRole)
-
-			// 内容类型管理 (REST: /content/schemas)
-			protected.GET("/content/schemas",
-				middleware.RequirePermission(rbacService, "schema:read"),
-				schemaHandler.List)
-			protected.POST("/content/schemas",
-				middleware.RequirePermission(rbacService, "schema:write"),
-				schemaHandler.Create)
-			protected.GET("/content/schemas/:id",
-				middleware.RequirePermission(rbacService, "schema:read"),
-				schemaHandler.Get)
-			protected.PUT("/content/schemas/:id",
-				middleware.RequirePermission(rbacService, "schema:write"),
-				schemaHandler.Update)
-			protected.DELETE("/content/schemas/:id",
-				middleware.RequirePermission(rbacService, "schema:delete"),
-				schemaHandler.Delete)
-			protected.POST("/content/schemas/:id/fields",
-				middleware.RequirePermission(rbacService, "schema:write"),
-				schemaHandler.CreateField)
-			protected.GET("/content/schemas/:id/fields",
-				middleware.RequirePermission(rbacService, "schema:read"),
-				schemaHandler.ListFields)
-			// 字段操作（嵌套在 :id 之下，避免与 /content/schemas/:id 冲突）
-			protected.PUT("/content/schemas/:id/fields/:fieldId",
-				middleware.RequirePermission(rbacService, "schema:write"),
-				schemaHandler.UpdateField)
-			protected.DELETE("/content/schemas/:id/fields/:fieldId",
-				middleware.RequirePermission(rbacService, "schema:delete"),
-				schemaHandler.DeleteField)
-			protected.POST("/content/schemas/:id/fields/reorder",
-				middleware.RequirePermission(rbacService, "schema:write"),
-				schemaHandler.ReorderFields)
-
-			// 内容模型数据签名/验签
-			protected.POST("/content/schemas/:id/sign",
-				middleware.RequirePermission(rbacService, "schema:write"),
-				schemaHandler.Sign)
-			protected.POST("/content/schemas/:id/verify",
-				middleware.RequirePermission(rbacService, "schema:read"),
-				schemaHandler.Verify)
-
-			// 内容管理 (REST: /content/entries)
-			protected.GET("/content/entries",
-				middleware.RequirePermission(rbacService, "entry:read"),
-				entryHandler.List)
-			protected.POST("/content/entries",
-				middleware.RequirePermission(rbacService, "entry:write"),
-				entryHandler.Create)
-			// 排期列表（静态路径必须在 :id 之前注册）
-			protected.GET("/content/entries/scheduled",
-				middleware.RequirePermission(rbacService, "entry:read"),
-				scheduleHandler.ListScheduled)
-			protected.GET("/content/entries/:id",
-				middleware.RequirePermission(rbacService, "entry:read"),
-				entryHandler.Get)
-			protected.PUT("/content/entries/:id",
-				middleware.RequirePermission(rbacService, "entry:write"),
-				entryHandler.Update)
-			protected.DELETE("/content/entries/:id",
-				middleware.RequirePermission(rbacService, "entry:delete"),
-				entryHandler.Delete)
-			protected.POST("/content/entries/:id/publish",
-				middleware.RequirePermission(rbacService, "entry:publish"),
-				entryHandler.Publish)
-			protected.POST("/content/entries/:id/unpublish",
-				middleware.RequirePermission(rbacService, "entry:publish"),
-				entryHandler.Unpublish)
-			protected.GET("/content/entries/:id/versions",
-				middleware.RequirePermission(rbacService, "entry:read"),
-				entryHandler.GetVersions)
-			// 排期操作
-			protected.PUT("/content/entries/:id/schedule",
-				middleware.RequirePermission(rbacService, "entry:write"),
-				entryHandler.SetSchedule)
-			protected.DELETE("/content/entries/:id/schedule",
-				middleware.RequirePermission(rbacService, "entry:write"),
-				entryHandler.ClearSchedule)
-			// 批量操作（静态路径在前，避免与 :id 冲突）
-			protected.POST("/content/entries/batch-publish",
-				middleware.RequirePermission(rbacService, "entry:publish"),
-				entryHandler.BatchPublish)
-			protected.POST("/content/entries/batch-unpublish",
-				middleware.RequirePermission(rbacService, "entry:publish"),
-				entryHandler.BatchUnpublish)
-			protected.DELETE("/content/entries/batch-delete",
-				middleware.RequirePermission(rbacService, "entry:delete"),
-				entryHandler.BatchDelete)
-
-			// 媒体库
-			// 静态文件访问（nginx 直连，Go 兜底）
-			protected.GET("/assets/files/*filePath",
-				middleware.RequirePermission(rbacService, "asset:read"),
-				assetHandler.ServeFile)
-			protected.GET("/assets",
-				middleware.RequirePermission(rbacService, "asset:read"),
-				assetHandler.List)
-			protected.POST("/assets",
-				middleware.RequirePermission(rbacService, "asset:write"),
-				assetHandler.Upload)
-			// 文件夹管理（静态路径必须在 :id 之前，否则 folders 会被 :id 捕获）
-			protected.POST("/assets/folders",
-				middleware.RequirePermission(rbacService, "asset:write"),
-				assetHandler.CreateFolder)
-			protected.GET("/assets/folders/tree",
-				middleware.RequirePermission(rbacService, "asset:read"),
-				assetHandler.GetFolderTree)
-			protected.GET("/assets/folders",
-				middleware.RequirePermission(rbacService, "asset:read"),
-				assetHandler.ListFolders)
-			protected.GET("/assets/folders/:id",
-				middleware.RequirePermission(rbacService, "asset:read"),
-				assetHandler.GetFolder)
-			protected.PUT("/assets/folders/:id",
-				middleware.RequirePermission(rbacService, "asset:write"),
-				assetHandler.UpdateFolder)
-			protected.DELETE("/assets/folders/:id",
-				middleware.RequirePermission(rbacService, "asset:delete"),
-				assetHandler.DeleteFolder)
-			// 批量删除必须在 :id 路由之前注册（Gin 静态路径优先）
-			protected.DELETE("/assets/batch-delete",
-				middleware.RequirePermission(rbacService, "asset:delete"),
-				assetHandler.BatchDelete)
-			// 资产 CRUD（:id 路由放在最后）
-			protected.GET("/assets/:id",
-				middleware.RequirePermission(rbacService, "asset:read"),
-				assetHandler.Get)
-			protected.PUT("/assets/:id",
-				middleware.RequirePermission(rbacService, "asset:write"),
-				assetHandler.Update)
-			protected.DELETE("/assets/:id",
-				middleware.RequirePermission(rbacService, "asset:delete"),
-				assetHandler.Delete)
 
 			// API Token 管理
 			protected.POST("/tokens",
@@ -645,71 +521,71 @@ func runServer() {
 				auditHandler.List)
 			protected.GET("/audit/logs/:id",
 				middleware.RequirePermission(rbacService, "audit:read"),
-			auditHandler.Get)
-		protected.GET("/audit/logs/export/csv",
-			middleware.RequirePermission(rbacService, "audit:export"),
-			auditHandler.ExportCSV)
-		protected.GET("/audit/logs/export/xlsx",
-			middleware.RequirePermission(rbacService, "audit:export"),
-			auditHandler.ExportXLSX)
-		protected.GET("/audit/logs/export/json",
-			middleware.RequirePermission(rbacService, "audit:export"),
-			auditHandler.ExportJSON)
+				auditHandler.Get)
+			protected.GET("/audit/logs/export/csv",
+				middleware.RequirePermission(rbacService, "audit:export"),
+				auditHandler.ExportCSV)
+			protected.GET("/audit/logs/export/xlsx",
+				middleware.RequirePermission(rbacService, "audit:export"),
+				auditHandler.ExportXLSX)
+			protected.GET("/audit/logs/export/json",
+				middleware.RequirePermission(rbacService, "audit:export"),
+				auditHandler.ExportJSON)
 
-		// 查询模板管理
-		protected.GET("/audit/query/templates",
-			middleware.RequirePermission(rbacService, "audit:read"),
-			queryTemplateHandler.List)
-		protected.POST("/audit/query/templates",
-			middleware.RequirePermission(rbacService, "audit:read"),
-			queryTemplateHandler.Create)
-		protected.GET("/audit/query/templates/:id/apply",
-			middleware.RequirePermission(rbacService, "audit:read"),
-			queryTemplateHandler.Apply)
-		protected.DELETE("/audit/query/templates/:id",
-			middleware.RequirePermission(rbacService, "audit:read"),
-			queryTemplateHandler.Delete)
+			// 查询模板管理
+			protected.GET("/audit/query/templates",
+				middleware.RequirePermission(rbacService, "audit:read"),
+				queryTemplateHandler.List)
+			protected.POST("/audit/query/templates",
+				middleware.RequirePermission(rbacService, "audit:read"),
+				queryTemplateHandler.Create)
+			protected.GET("/audit/query/templates/:id/apply",
+				middleware.RequirePermission(rbacService, "audit:read"),
+				queryTemplateHandler.Apply)
+			protected.DELETE("/audit/query/templates/:id",
+				middleware.RequirePermission(rbacService, "audit:read"),
+				queryTemplateHandler.Delete)
 
-		// 异常检测
-		if anomalyHandler != nil {
-			protected.GET("/audit/anomalies",
-				middleware.RequirePermission(rbacService, "audit:anomaly_read"),
-				anomalyHandler.List)
-			protected.GET("/audit/anomalies/summary",
-				middleware.RequirePermission(rbacService, "audit:anomaly_read"),
-				anomalyHandler.Summary)
-			protected.POST("/audit/anomalies/scan",
-				middleware.RequirePermission(rbacService, "audit:scan"),
-				anomalyHandler.TriggerScan)
-			protected.GET("/audit/anomalies/:id",
-				middleware.RequirePermission(rbacService, "audit:anomaly_read"),
-				anomalyHandler.Get)
-		}
+			// 异常检测
+			if anomalyHandler != nil {
+				protected.GET("/audit/anomalies",
+					middleware.RequirePermission(rbacService, "audit:anomaly_read"),
+					anomalyHandler.List)
+				protected.GET("/audit/anomalies/summary",
+					middleware.RequirePermission(rbacService, "audit:anomaly_read"),
+					anomalyHandler.Summary)
+				protected.POST("/audit/anomalies/scan",
+					middleware.RequirePermission(rbacService, "audit:scan"),
+					anomalyHandler.TriggerScan)
+				protected.GET("/audit/anomalies/:id",
+					middleware.RequirePermission(rbacService, "audit:anomaly_read"),
+					anomalyHandler.Get)
+			}
 
-		// ─── Webhook 管理 ─────────────────────────
-		protected.GET("/webhooks",
-			middleware.RequirePermission(rbacService, "webhook:read"),
-			webhookHandler.List)
-		protected.POST("/webhooks",
-			middleware.RequirePermission(rbacService, "webhook:write"),
-			webhookHandler.Create)
-		protected.GET("/webhooks/:id",
-			middleware.RequirePermission(rbacService, "webhook:read"),
-			webhookHandler.Get)
-		protected.PUT("/webhooks/:id",
-			middleware.RequirePermission(rbacService, "webhook:write"),
-			webhookHandler.Update)
-		protected.DELETE("/webhooks/:id",
-			middleware.RequirePermission(rbacService, "webhook:write"),
-			webhookHandler.Delete)
-		protected.GET("/webhooks/:id/deliveries",
-			middleware.RequirePermission(rbacService, "webhook:read"),
-			webhookHandler.ListDeliveries)
-		protected.POST("/webhooks/:id/test",
-			middleware.RequirePermission(rbacService, "webhook:write"),
-			webhookHandler.Test)
+			// ─── Webhook 管理 ─────────────────────────
+			protected.GET("/webhooks",
+				middleware.RequirePermission(rbacService, "webhook:read"),
+				webhookHandler.List)
+			protected.POST("/webhooks",
+				middleware.RequirePermission(rbacService, "webhook:write"),
+				webhookHandler.Create)
+			protected.GET("/webhooks/:id",
+				middleware.RequirePermission(rbacService, "webhook:read"),
+				webhookHandler.Get)
+			protected.PUT("/webhooks/:id",
+				middleware.RequirePermission(rbacService, "webhook:write"),
+				webhookHandler.Update)
+			protected.DELETE("/webhooks/:id",
+				middleware.RequirePermission(rbacService, "webhook:write"),
+				webhookHandler.Delete)
+			protected.GET("/webhooks/:id/deliveries",
+				middleware.RequirePermission(rbacService, "webhook:read"),
+				webhookHandler.ListDeliveries)
+			protected.POST("/webhooks/:id/test",
+				middleware.RequirePermission(rbacService, "webhook:write"),
+				webhookHandler.Test)
 
-		// ─── RBAC 系统角色管理 ──────────────────────
+			// ─── RBAC 系统角色管理 ──────────────────────
 			// 注：permissions 静态路由必须在 :id 之前注册
 			protected.GET("/system/roles/permissions",
 				middleware.RequirePermission(rbacService, "roles:read"),
@@ -786,6 +662,170 @@ func runServer() {
 			protected.POST("/system/permissions/cache/clear",
 				middleware.RequirePermission(rbacService, "roles:write"),
 				permHandler.ClearCache)
+		}
+
+		// ─── v1.9 新增：内容域双通道组（JWT + ctf_ Token）─────────────
+		//
+		// 结构性默认拒绝：只有注册在本组里的路由才可能被 API Token 访问到。
+		// 本组 = 原 protected 组里的内容域 41 条（/content/schemas*、/content/entries*、
+		// /assets*，路径 / 权限串 / handler 三不变、相对顺序不变）+ 唯一新增的
+		// GET /tokens/self（只回显调用者自己的 token，见 arch §8）。
+		//
+		// 以后新增的路由默认落在 protected（JWT-only）组 —— 这是安全默认；
+		// 要开放给 Token 必须显式搬进本组，并在 model.PermissionScope 登记权限串，
+		// 否则 model/scope_whitelist_test.go 会在 CI 里 fail。
+		dualAuth := api.Group("")
+		// Token 通道按 token id 限流（v1.9.1 ②，F38）：默认 60 次/分钟/token，
+		// 可用 CONTFUL_ADMIN_TOKEN_RATE_LIMIT 覆盖；Redis 故障 fail-open。
+		// JWT 通道不受影响（限流只在 tokenAuth 的鉴权成功分支里判定）。
+		tokenRateLimiter := middleware.NewRateLimiter(redisClient)
+		dualAuth.Use(middleware.TokenOrJWT(authHandler, tokenService, tokenRateLimiter))
+		{
+			// 内容类型管理 (REST: /content/schemas)
+			dualAuth.GET("/content/schemas",
+				middleware.RequirePermission(rbacService, "schema:read"),
+				schemaHandler.List)
+			dualAuth.POST("/content/schemas",
+				middleware.RequirePermission(rbacService, "schema:write"),
+				schemaHandler.Create)
+			dualAuth.GET("/content/schemas/:id",
+				middleware.RequirePermission(rbacService, "schema:read"),
+				schemaHandler.Get)
+			dualAuth.PUT("/content/schemas/:id",
+				middleware.RequirePermission(rbacService, "schema:write"),
+				schemaHandler.Update)
+			dualAuth.DELETE("/content/schemas/:id",
+				middleware.RequirePermission(rbacService, "schema:delete"),
+				schemaHandler.Delete)
+			dualAuth.POST("/content/schemas/:id/fields",
+				middleware.RequirePermission(rbacService, "schema:write"),
+				schemaHandler.CreateField)
+			dualAuth.GET("/content/schemas/:id/fields",
+				middleware.RequirePermission(rbacService, "schema:read"),
+				schemaHandler.ListFields)
+			// 字段操作（嵌套在 :id 之下，避免与 /content/schemas/:id 冲突）
+			dualAuth.PUT("/content/schemas/:id/fields/:fieldId",
+				middleware.RequirePermission(rbacService, "schema:write"),
+				schemaHandler.UpdateField)
+			dualAuth.DELETE("/content/schemas/:id/fields/:fieldId",
+				middleware.RequirePermission(rbacService, "schema:delete"),
+				schemaHandler.DeleteField)
+			dualAuth.POST("/content/schemas/:id/fields/reorder",
+				middleware.RequirePermission(rbacService, "schema:write"),
+				schemaHandler.ReorderFields)
+
+			// 内容模型数据签名/验签
+			dualAuth.POST("/content/schemas/:id/sign",
+				middleware.RequirePermission(rbacService, "schema:write"),
+				schemaHandler.Sign)
+			dualAuth.POST("/content/schemas/:id/verify",
+				middleware.RequirePermission(rbacService, "schema:read"),
+				schemaHandler.Verify)
+
+			// 内容管理 (REST: /content/entries)
+			dualAuth.GET("/content/entries",
+				middleware.RequirePermission(rbacService, "entry:read"),
+				entryHandler.List)
+			dualAuth.POST("/content/entries",
+				middleware.RequirePermission(rbacService, "entry:write"),
+				entryHandler.Create)
+			// 排期列表（静态路径必须在 :id 之前注册）
+			dualAuth.GET("/content/entries/scheduled",
+				middleware.RequirePermission(rbacService, "entry:read"),
+				scheduleHandler.ListScheduled)
+			// 关联条目选项回查（静态路径必须在 :id 之前注册，否则 "options" 会被当作 :id 解析成 UUID）
+			// 修复 N9：该路由自 v1.6.10 起从未注册，options?ids= 一直落到 :id → 恒 400 invalid entry id。
+			dualAuth.GET("/content/entries/options",
+				middleware.RequirePermission(rbacService, "entry:read"),
+				entryHandler.GetOptions)
+			dualAuth.GET("/content/entries/:id",
+				middleware.RequirePermission(rbacService, "entry:read"),
+				entryHandler.Get)
+			// 反向引用（谁引用了本条目，只读展示）
+			dualAuth.GET("/content/entries/:id/references",
+				middleware.RequirePermission(rbacService, "entry:read"),
+				entryHandler.GetReferences)
+			dualAuth.PUT("/content/entries/:id",
+				middleware.RequirePermission(rbacService, "entry:write"),
+				entryHandler.Update)
+			dualAuth.DELETE("/content/entries/:id",
+				middleware.RequirePermission(rbacService, "entry:delete"),
+				entryHandler.Delete)
+			dualAuth.POST("/content/entries/:id/publish",
+				middleware.RequirePermission(rbacService, "entry:publish"),
+				entryHandler.Publish)
+			dualAuth.POST("/content/entries/:id/unpublish",
+				middleware.RequirePermission(rbacService, "entry:publish"),
+				entryHandler.Unpublish)
+			dualAuth.GET("/content/entries/:id/versions",
+				middleware.RequirePermission(rbacService, "entry:read"),
+				entryHandler.GetVersions)
+			// 排期操作
+			dualAuth.PUT("/content/entries/:id/schedule",
+				middleware.RequirePermission(rbacService, "entry:write"),
+				entryHandler.SetSchedule)
+			dualAuth.DELETE("/content/entries/:id/schedule",
+				middleware.RequirePermission(rbacService, "entry:write"),
+				entryHandler.ClearSchedule)
+			// 批量操作（静态路径在前，避免与 :id 冲突）
+			dualAuth.POST("/content/entries/batch-publish",
+				middleware.RequirePermission(rbacService, "entry:publish"),
+				entryHandler.BatchPublish)
+			dualAuth.POST("/content/entries/batch-unpublish",
+				middleware.RequirePermission(rbacService, "entry:publish"),
+				entryHandler.BatchUnpublish)
+			dualAuth.DELETE("/content/entries/batch-delete",
+				middleware.RequirePermission(rbacService, "entry:delete"),
+				entryHandler.BatchDelete)
+
+			// 媒体库
+			// 静态文件访问（nginx 直连，Go 兜底）
+			dualAuth.GET("/assets/files/*filePath",
+				middleware.RequirePermission(rbacService, "asset:read"),
+				assetHandler.ServeFile)
+			dualAuth.GET("/assets",
+				middleware.RequirePermission(rbacService, "asset:read"),
+				assetHandler.List)
+			dualAuth.POST("/assets",
+				middleware.RequirePermission(rbacService, "asset:write"),
+				assetHandler.Upload)
+			// 文件夹管理（静态路径必须在 :id 之前，否则 folders 会被 :id 捕获）
+			dualAuth.POST("/assets/folders",
+				middleware.RequirePermission(rbacService, "asset:write"),
+				assetHandler.CreateFolder)
+			dualAuth.GET("/assets/folders/tree",
+				middleware.RequirePermission(rbacService, "asset:read"),
+				assetHandler.GetFolderTree)
+			dualAuth.GET("/assets/folders",
+				middleware.RequirePermission(rbacService, "asset:read"),
+				assetHandler.ListFolders)
+			dualAuth.GET("/assets/folders/:id",
+				middleware.RequirePermission(rbacService, "asset:read"),
+				assetHandler.GetFolder)
+			dualAuth.PUT("/assets/folders/:id",
+				middleware.RequirePermission(rbacService, "asset:write"),
+				assetHandler.UpdateFolder)
+			dualAuth.DELETE("/assets/folders/:id",
+				middleware.RequirePermission(rbacService, "asset:delete"),
+				assetHandler.DeleteFolder)
+			// 批量删除必须在 :id 路由之前注册（Gin 静态路径优先）
+			dualAuth.DELETE("/assets/batch-delete",
+				middleware.RequirePermission(rbacService, "asset:delete"),
+				assetHandler.BatchDelete)
+			// 资产 CRUD（:id 路由放在最后）
+			dualAuth.GET("/assets/:id",
+				middleware.RequirePermission(rbacService, "asset:read"),
+				assetHandler.Get)
+			dualAuth.PUT("/assets/:id",
+				middleware.RequirePermission(rbacService, "asset:write"),
+				assetHandler.Update)
+			dualAuth.DELETE("/assets/:id",
+				middleware.RequirePermission(rbacService, "asset:delete"),
+				assetHandler.Delete)
+
+			// 调用者自身 Token 元数据（静态路径必须在 /tokens/:id 之前；无权限串 ——
+			// 只暴露调用者自己的 token，是 PermissionScope 白名单的唯一例外）
+			dualAuth.GET("/tokens/self", tokenHandler.Self)
 		}
 	}
 

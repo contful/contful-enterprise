@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os"
@@ -82,7 +83,8 @@ func main() {
 	entryRepo := repository.NewEntryRepository(db)
 	csRepo := repository.NewContentSchemaRepository(db)
 	fieldRepo := repository.NewFieldRepository(db)
-	entrySvc := service.NewEntryService(entryRepo, csRepo, cacheSvc)
+	assetRepo := repository.NewAssetRepository(db) // v1.8.0：media 字段的只读资源路径
+	entrySvc := service.NewEntryService(entryRepo, csRepo, cacheSvc, assetRepo)
 
 	// 站点配置服务（从 sites.settings JSONB 读取）
 
@@ -122,7 +124,7 @@ func main() {
 	// 内容读取路由（需 Token 认证）
 	// GET  /api/v1/content/:slug         — 列出指定内容类型的已发布条目
 	// GET  /api/v1/content/:slug/:id     — 获取单个已发布条目
-	api.GET("/content/:slug", middleware.RequireRead(), func(c *gin.Context) {
+	api.GET("/content/:slug", middleware.RequireScope(model.ScopeRead), func(c *gin.Context) {
 		tc := middleware.GetTokenContext(c)
 		if tc == nil {
 			c.JSON(http.StatusUnauthorized, model.NewErrorResponse(model.CodeUnauthorized, "unauthorized"))
@@ -135,10 +137,21 @@ func main() {
 		sortOrder := c.Query("sort_order")
 		page, pageSize := service.ParsePage(c.Query("page"), c.Query("page_size"))
 
-		resp, err := entrySvc.ListBySlug(c.Request.Context(), tc.SiteID, slug, locale, sortField, sortOrder, page, pageSize)
+		// v1.7.0：relation 字段读侧展开（不传 populate 时响应与缓存 key 与 v1.6.11 完全一致）
+		populate, perr := service.ParsePopulate(c.Query("populate"))
+		if perr != nil {
+			c.JSON(http.StatusBadRequest, model.NewErrorResponse(model.CodeBadRequest, perr.Error()))
+			return
+		}
+
+		resp, err := entrySvc.ListBySlug(c.Request.Context(), tc.SiteID, slug, locale, sortField, sortOrder, page, pageSize, populate)
 		if err != nil {
 			if err == service.ErrContentSchemaNotFound {
 				c.JSON(http.StatusNotFound, model.NewErrorResponse(model.CodeNotFound, "content type not found"))
+				return
+			}
+			if errors.Is(err, service.ErrPopulateTooManyRefs) {
+				c.JSON(http.StatusBadRequest, model.NewErrorResponse(model.CodeBadRequest, err.Error()))
 				return
 			}
 			c.JSON(http.StatusInternalServerError, model.NewErrorResponse(model.CodeInternalError, "internal error"))
@@ -148,7 +161,7 @@ func main() {
 		c.JSON(http.StatusOK, model.NewSuccessResponse(resp))
 	})
 
-	api.GET("/content/:slug/:id", middleware.RequireRead(), func(c *gin.Context) {
+	api.GET("/content/:slug/:id", middleware.RequireScope(model.ScopeRead), func(c *gin.Context) {
 		tc := middleware.GetTokenContext(c)
 		if tc == nil {
 			c.JSON(http.StatusUnauthorized, model.NewErrorResponse(model.CodeUnauthorized, "unauthorized"))
@@ -163,10 +176,21 @@ func main() {
 			return
 		}
 
-		item, err := entrySvc.GetByID(c.Request.Context(), tc.SiteID, slug, entryID)
+		// 详情路由同一套 populate 校验（规则与列表完全一致，见 §10.2）
+		populate, perr := service.ParsePopulate(c.Query("populate"))
+		if perr != nil {
+			c.JSON(http.StatusBadRequest, model.NewErrorResponse(model.CodeBadRequest, perr.Error()))
+			return
+		}
+
+		item, err := entrySvc.GetByID(c.Request.Context(), tc.SiteID, slug, entryID, populate)
 		if err != nil {
 			if err == service.ErrContentSchemaNotFound || err == service.ErrEntryNotFound {
 				c.JSON(http.StatusNotFound, model.NewErrorResponse(model.CodeNotFound, "not found"))
+				return
+			}
+			if errors.Is(err, service.ErrPopulateTooManyRefs) {
+				c.JSON(http.StatusBadRequest, model.NewErrorResponse(model.CodeBadRequest, err.Error()))
 				return
 			}
 			c.JSON(http.StatusInternalServerError, model.NewErrorResponse(model.CodeInternalError, "internal error"))
@@ -176,7 +200,7 @@ func main() {
 		c.JSON(http.StatusOK, model.NewSuccessResponse(item))
 	})
 
-	api.POST("/content/:slug", middleware.RequireWrite(), func(c *gin.Context) {
+	api.POST("/content/:slug", middleware.RequireScope(model.ScopeWriteDraft), func(c *gin.Context) {
 		c.JSON(http.StatusOK, model.NewSuccessResponse(gin.H{
 			"message": "write API coming in M2",
 			"slug":    c.Param("slug"),
@@ -186,7 +210,7 @@ func main() {
 	// 站点配置路由（需 Token 认证）
 	// GET /api/v1/configs      — 无参数时返回公开配置键值对
 	// GET /api/v1/configs/:key — 获取指定 key 的配置值
-	api.GET("/configs", func(c *gin.Context) {
+	api.GET("/configs", middleware.RequireScope(model.ScopeRead), func(c *gin.Context) {
 		tc := middleware.GetTokenContext(c)
 		if tc == nil {
 			c.JSON(http.StatusUnauthorized, model.NewErrorResponse(model.CodeUnauthorized, "unauthorized"))
@@ -214,7 +238,7 @@ func main() {
 		c.JSON(http.StatusOK, model.NewSuccessResponse(result))
 	})
 
-	api.GET("/configs/:key", func(c *gin.Context) {
+	api.GET("/configs/:key", middleware.RequireScope(model.ScopeRead), func(c *gin.Context) {
 		tc := middleware.GetTokenContext(c)
 		if tc == nil {
 			c.JSON(http.StatusUnauthorized, model.NewErrorResponse(model.CodeUnauthorized, "unauthorized"))
@@ -240,10 +264,12 @@ func main() {
 	})
 
 	// GraphQL API（需 Token 认证）
-	gqlResolver := graphql.NewResolver(entryRepo, csRepo, fieldRepo)
+	gqlResolver := graphql.NewResolver(entryRepo, csRepo, fieldRepo, assetRepo)
 	gqlBuilder := graphql.NewSchemaBuilder(csRepo, fieldRepo, gqlResolver)
-	api.POST("/graphql", graphql.GraphQLHandler(gqlBuilder))
-	api.GET("/graphql", graphql.GraphQLHandler(gqlBuilder))
+	// v1.9：GraphQL 目前只暴露 Query（读操作），因此**两个方法都要 read**，
+	// 绝不能用 write_draft —— 否则只读 Token 的 GraphQL 读能力会被误判为越权。
+	api.POST("/graphql", middleware.RequireScope(model.ScopeRead), graphql.GraphQLHandler(gqlBuilder))
+	api.GET("/graphql", middleware.RequireScope(model.ScopeRead), graphql.GraphQLHandler(gqlBuilder))
 
 	// 启动服务
 	srv := &http.Server{

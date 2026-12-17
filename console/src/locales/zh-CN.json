@@ -181,7 +181,9 @@
       "ipAddress": "IP 地址",
       "userAgent": "User-Agent",
       "details": "详情",
-      "time": "时间"
+      "time": "时间",
+      "actor": "主体",
+      "actorUser": "用户"
     },
     "category": {
       "auth": "认证",
@@ -324,7 +326,14 @@
     "searchEntries": "搜索条目...",
     "noMatch": "无匹配结果",
     "selectedEntries": "已选条目",
-    "relationHint": "选择要关联的条目"
+    "relationHint": "选择要关联的条目",
+    "mediaMultiple": "多选媒体",
+    "mediaMultipleHint": "多选将在后续版本生效，当前仅保存配置并只允许选择一个资源",
+    "mediaAssetTypes": "允许的资源类型",
+    "mediaAssetTypesHint": "不勾选表示不限类型",
+    "mediaMaxCount": "最大数量",
+    "mediaMaxCountPlaceholder": "仅多选时生效",
+    "mediaMaxCountHint": "仅多选时生效，当前版本固定为 1"
   },
   "fieldTypes": {
     "text": "单行文本",
@@ -395,7 +404,9 @@
     "clearSiteCacheConfirmBody": "将清除本站点下所有内容缓存（包括所有内容模型），确认继续？",
     "clearSiteCacheConfirm": "确认清除",
     "clearSchemaCacheTitle": "确认清除模型缓存",
-    "clearSchemaCacheBody": "将清除「{schema}」的内容缓存，确认继续？"
+    "clearSchemaCacheBody": "将清除「{schema}」的内容缓存，确认继续？",
+    "referencedBy": "被以下条目引用",
+    "noReferences": "无引用"
   },
   "media": {
     "title": "媒体库",
@@ -448,7 +459,35 @@
     "folders": "文件夹",
     "allFiles": "全部文件",
     "selectFolder": "上传到",
-    "noFolder": "根目录"
+    "noFolder": "根目录",
+    "blockedTitle": "无法删除",
+    "blockedTip": "以下资源正被内容引用，无法删除：",
+    "blockedRefCount": "{count} 处引用",
+    "blockedFolderTip": "文件夹内有 {count} 个资源正被内容引用，无法删除"
+  },
+  "mediaInput": {
+    "select": "选择资源",
+    "change": "更换资源",
+    "remove": "移除",
+    "empty": "尚未选择资源",
+    "assetDeleted": "资源已删除",
+    "notSupportedMultiple": "当前版本仅支持单选媒体，多选将在后续版本提供",
+    "assetTypes": {
+      "image": "图片",
+      "video": "视频",
+      "audio": "音频",
+      "document": "文档",
+      "file": "文件"
+    }
+  },
+  "mediaPicker": {
+    "title": "选择媒体资源",
+    "searchPlaceholder": "搜索资源名称...",
+    "noAssets": "媒体库暂无资源",
+    "empty": "无匹配的资源",
+    "noPermission": "无权访问媒体库（需要 asset:read 权限）",
+    "loadFailed": "加载媒体资源失败",
+    "selectedCount": "已选择 {count} 个"
   },
   "users": {
     "title": "用户管理",
@@ -597,7 +636,41 @@
     "exportMsg": "点击确认后，将解密并显示完整的 Token 值。",
     "exportWarningDetail": "此 Token 仅展示一次，请妥善保管！",
     "exportSuccess": "Token 已解密显示",
-    "lastUsedTime": "最后使用"
+    "lastUsedTime": "最后使用",
+    "scope": {
+      "read": {
+        "label": "读取内容",
+        "desc": "读取内容、模型与媒体资源"
+      },
+      "write_draft": {
+        "label": "写草稿",
+        "desc": "创建/修改条目，上传/修改资源与文件夹"
+      },
+      "publish": {
+        "label": "发布",
+        "desc": "发布/取消发布，并允许跨发布边界修改"
+      },
+      "delete": {
+        "label": "删除",
+        "desc": "删除条目、资源与文件夹（仍受引用保护）"
+      },
+      "schema_write": {
+        "label": "修改内容模型",
+        "desc": "创建/修改/删除内容模型与字段"
+      }
+    },
+    "preset": {
+      "label": "快捷预设",
+      "readOnly": "只读",
+      "automation": "自动化",
+      "contentEditor": "内容编辑"
+    },
+    "scopeAdvanced": "高级权限",
+    "scopeHighRisk": "高危",
+    "scopeHighRiskConfirm": "这是高危权限，勾选后该 Token 可执行不可逆操作，确定继续？",
+    "scopeReadImplied": "写类权限已含读取",
+    "scopeInactive": "已失效，请重新生成后重签",
+    "scopeEmpty": "请至少选择一个权限范围"
   },
   "settings": {
     "title": "设置",
