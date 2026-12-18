@@ -16,8 +16,9 @@
 #   PROXY=true ./shell/build-image.sh --multi-arch  # 国内网络启用阿里云镜像加速
 #
 # 环境变量:
+#   DB_TYPE         数据库类型 (postgresql=PostgreSQL)，默认: postgresql（tag 自动加 enterprise- 前缀）
 #   PROXY           设为 true 使用阿里云镜像加速（国内网络），默认: false
-#   REGISTRY        镜像仓库地址，默认: ghcr.io
+#   REGISTRY        镜像仓库地址，默认: docker.io（Docker Hub）
 #   IMAGE_NS        镜像命名空间，默认: contful
 #   VERSION         版本号（用于打 vX.Y.Z tag），默认: 读取 console/package.json
 #
@@ -46,15 +47,21 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
 # 默认配置
-DB_TYPES="${DB_TYPE:-enterprise-postgresql}"
+DB_TYPES="${DB_TYPE:-postgresql}"
 MULTI_ARCH=false
 PROXY="${PROXY:-false}"
 COMMAND="all"
 
-# 镜像前缀与版本（与 CI 产物 ghcr.io/contful/<svc> 对齐）
-REGISTRY="${REGISTRY:-ghcr.io}"
+# 镜像前缀与版本（与 CI 产物 contful/enterprise-<svc> 对齐）
+# REGISTRY 默认 docker.io（Docker Hub）：Docker Hub 官方地址不加 docker.io/ 前缀更美观，
+# 故 docker.io 时镜像前缀直接为 <namespace>；其它 registry 仍为 <registry>/<namespace>
+REGISTRY="${REGISTRY:-docker.io}"
 IMAGE_NS="${IMAGE_NS:-contful}"
-IMAGE_PREFIX="${REGISTRY}/${IMAGE_NS}"
+if [ "$REGISTRY" = "docker.io" ] || [ -z "$REGISTRY" ]; then
+    IMAGE_PREFIX="${IMAGE_NS}"
+else
+    IMAGE_PREFIX="${REGISTRY}/${IMAGE_NS}"
+fi
 # 版本号默认取 console/package.json 的 version 字段，读不到时留空（则不打 vX.Y.Z tag）
 if [ -z "${VERSION:-}" ] && [ -f "$PROJECT_DIR/console/package.json" ]; then
     VERSION="$(grep -m1 '"version"' "$PROJECT_DIR/console/package.json" \
@@ -186,6 +193,7 @@ build_multi_arch() {
     ensure_buildx_builder
 
     # 推送前需要先登录 registry（CI 由 docker/login-action 完成）
+    # 默认 docker.io 即 Docker Hub，需使用 Docker Hub 账号 + Access Token 登录
     log_warn "推送到 ${REGISTRY} 前请确认已登录: docker login ${REGISTRY}"
 
     local tag_args=( -t "${IMAGE_PREFIX}/${image_name}:${tag_latest}" )
@@ -209,15 +217,16 @@ build_multi_arch() {
 }
 
 # 构建 Console 镜像
+# 企业版镜像名固定带 enterprise- 前缀（contful/enterprise-console），与 compose / show_images 对齐
 build_console() {
     local dockerfile="$PROJECT_DIR/docker/Dockerfile.console"
 
     if [ "$MULTI_ARCH" = true ]; then
-        build_multi_arch "console" "$dockerfile"
+        build_multi_arch "enterprise-console" "$dockerfile"
     else
         local arch=$(get_native_arch)
         [ -z "$arch" ] && { log_error "不支持的架构: $(uname -m)"; exit 1; }
-        build_single_arch "console" "$arch" "$dockerfile"
+        build_single_arch "enterprise-console" "$arch" "$dockerfile"
     fi
 }
 
@@ -226,11 +235,11 @@ build_openapi() {
     local dockerfile="$PROJECT_DIR/docker/Dockerfile.openapi"
 
     if [ "$MULTI_ARCH" = true ]; then
-        build_multi_arch "openapi" "$dockerfile"
+        build_multi_arch "enterprise-openapi" "$dockerfile"
     else
         local arch=$(get_native_arch)
         [ -z "$arch" ] && { log_error "不支持的架构: $(uname -m)"; exit 1; }
-        build_single_arch "openapi" "$arch" "$dockerfile"
+        build_single_arch "enterprise-openapi" "$arch" "$dockerfile"
     fi
 }
 
@@ -293,8 +302,9 @@ Contful Docker 镜像构建脚本
 环境变量:
   DB_TYPE        数据库类型，默认: postgresql
   PROXY          设为 true 使用阿里云镜像加速（国内网络），默认: false
-  REGISTRY       镜像仓库地址，默认: ghcr.io
+  REGISTRY       镜像仓库地址，默认: docker.io（Docker Hub）
   IMAGE_NS       镜像命名空间，默认: contful
+  DB_TYPE        数据库类型，默认: postgresql（tag 自动加 enterprise- 前缀）
   VERSION        版本号（打 vX.Y.Z tag），默认: 读 console/package.json
 
 示例:
