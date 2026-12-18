@@ -16,15 +16,15 @@
 #   PROXY=true ./shell/build-image.sh --multi-arch  # 国内网络启用阿里云镜像加速
 #
 # 环境变量:
-#   DB_TYPE         数据库类型 (postgresql=PostgreSQL)，默认: postgresql（tag 自动加 enterprise- 前缀）
+#   DB_TYPE         数据库类型 (postgresql=PostgreSQL)，默认: postgresql
 #   PROXY           设为 true 使用阿里云镜像加速（国内网络），默认: false
 #   REGISTRY        镜像仓库地址，默认: docker.io（Docker Hub）
 #   IMAGE_NS        镜像命名空间，默认: contful
 #   VERSION         版本号（用于打 vX.Y.Z tag），默认: 读取 console/package.json
 #
-# 镜像标签规则（与 .github/workflows/docker.yml 对齐）:
-#   单架构构建: enterprise-${db_type}-latest + enterprise-${db_type}-${arch}-latest + enterprise-v${VERSION}（本地）
-#   多架构构建: enterprise-${db_type}-latest + enterprise-v${VERSION}（推送到 registry，含 amd64 + arm64 清单）
+# 镜像标签规则（与 .github/workflows/docker.yml 对齐，不带 enterprise- 前缀）:
+#   单架构构建: ${db_type}-latest + ${db_type}-${arch}-latest + v${VERSION}（本地）
+#   多架构构建: ${db_type}-latest + v${VERSION}（推送到 registry，含 amd64 + arm64 清单）
 #
 # 示例:
 #   PROXY=true ./shell/build-image.sh                   # 单架构构建（当前机器）
@@ -134,10 +134,10 @@ build_single_arch() {
     local dockerfile="$3"
     local db_type="${DB_TYPES%%,*}"
 
-    local tag_arch="enterprise-${db_type}-${arch}-latest"
-    local tag_latest="enterprise-${db_type}-latest"
+    local tag_arch="${db_type}-${arch}-latest"
+    local tag_latest="${db_type}-latest"
     local tag_version=""
-    [ -n "$VERSION" ] && tag_version="enterprise-v${VERSION}"
+    [ -n "$VERSION" ] && tag_version="v${VERSION}"
 
     log_info "构建 ${image_name} 镜像 (${arch})..."
     if [ -n "$tag_version" ]; then
@@ -176,9 +176,9 @@ build_multi_arch() {
     local dockerfile="$2"
     local db_type="${DB_TYPES%%,*}"
 
-    local tag_latest="enterprise-${db_type}-latest"
+    local tag_latest="${db_type}-latest"
     local tag_version=""
-    [ -n "$VERSION" ] && tag_version="enterprise-v${VERSION}"
+    [ -n "$VERSION" ] && tag_version="v${VERSION}"
 
     log_info "构建 ${image_name} 多架构镜像 → registry"
     log_info "  架构: amd64 + arm64"
@@ -300,11 +300,10 @@ Contful Docker 镜像构建脚本
   list           显示本地已构建的镜像
 
 环境变量:
-  DB_TYPE        数据库类型，默认: postgresql
+  DB_TYPE        数据库类型，默认: postgresql（tag 不带 enterprise- 前缀，与 CI 一致）
   PROXY          设为 true 使用阿里云镜像加速（国内网络），默认: false
   REGISTRY       镜像仓库地址，默认: docker.io（Docker Hub）
   IMAGE_NS       镜像命名空间，默认: contful
-  DB_TYPE        数据库类型，默认: postgresql（tag 自动加 enterprise- 前缀）
   VERSION        版本号（打 vX.Y.Z tag），默认: 读 console/package.json
 
 示例:
@@ -321,8 +320,8 @@ Contful Docker 镜像构建脚本
   \$ $0 --multi-arch console   # 仅构建 Console 多架构并推送
 
 镜像标签（与 CI 产物 ${IMAGE_PREFIX}/<svc> 对齐，当前: ${IMAGE_PREFIX}）:
-  单架构: ${IMAGE_PREFIX}/enterprise-console:enterprise-postgresql-latest + :enterprise-postgresql-amd64-latest + :enterprise-vX.Y.Z
-  多架构: ${IMAGE_PREFIX}/enterprise-console:enterprise-postgresql-latest + :enterprise-vX.Y.Z（registry 上的 multi-arch 清单）
+  单架构: ${IMAGE_PREFIX}/enterprise-console:postgresql-latest + :postgresql-amd64-latest + :vX.Y.Z
+  多架构: ${IMAGE_PREFIX}/enterprise-console:postgresql-latest + :vX.Y.Z（registry 上的 multi-arch 清单）
 EOF
 }
 
