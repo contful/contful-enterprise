@@ -448,6 +448,7 @@ watch(
 .app-layout {
   display: flex;
   flex-direction: column;
+  /* 视口锁定：侧边栏固定，仅右侧内容区滚动 */
   height: 100vh;
   overflow: hidden;
   background: var(--color-bg);
@@ -578,6 +579,7 @@ watch(
 .app-body {
   display: flex;
   flex: 1;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -597,8 +599,15 @@ watch(
 
 .sidebar-nav {
   flex: 1;
+  min-height: 0;
   padding: var(--space-4) var(--space-3);
   overflow-y: auto;
+  /* 菜单超出可视高度时只在侧边栏内部滚动，侧边栏整体与 footer 固定 */
+  scrollbar-width: none;
+}
+
+.sidebar-nav::-webkit-scrollbar {
+  display: none;
 }
 
 .nav-group-label {
@@ -625,6 +634,8 @@ watch(
   padding: var(--space-3) 14px;
   border-top: 1px solid var(--color-sidebar-hover);
   text-align: center;
+  flex-shrink: 0;
+  /* 固定贴底：不随右侧内容高度变化 */
 }
 
 .version-text {
@@ -688,6 +699,7 @@ watch(
 
 .content-wrapper {
   flex: 1;
+  min-height: 0;
   padding: 24px;
   overflow-y: auto;
 }
